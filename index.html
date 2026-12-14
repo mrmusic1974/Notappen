@@ -178,7 +178,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.2 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B</footer>
+<footer>Notappen v1.3 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B</footer>
 
 <script>
 "use strict";
@@ -189,6 +189,7 @@ const SEMI = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 /* step = diatonic index: octave*7 + letterIndex (C=0). Middle C (C4) = 28. */
 const CLEF_BOTTOM_STEP = {G:30, F:18}; /* G-klav bottom line E4, F-klav bottom line G2 */
 const VALUES = {
+  helP:    {name:"Punkterad helnot",beats:6,   filled:false, stem:false, flag:false, dot:true},
   hel:     {name:"Helnot",          beats:4,   filled:false, stem:false, flag:false, dot:false},
   halvP:   {name:"Punkterad halvnot",beats:3,  filled:false, stem:true,  flag:false, dot:true},
   halv:    {name:"Halvnot",         beats:2,   filled:false, stem:true,  flag:false, dot:false},
@@ -196,14 +197,17 @@ const VALUES = {
   fjarde:  {name:"Fjärdedel",       beats:1,   filled:true,  stem:true,  flag:false, dot:false},
   attondeP:{name:"Punkterad åttondel",beats:0.75,filled:true, stem:true,  flag:true,  dot:true},
   attonde: {name:"Åttondel",        beats:0.5, filled:true,  stem:true,  flag:true,  dot:false},
-  sextonde:{name:"Sextondel",       beats:0.25,filled:true,  stem:true,  flag:true,  dot:false, flag2:true}
+  sextonde:{name:"Sextondel",       beats:0.25,filled:true,  stem:true,  flag:true,  dot:false, flag2:true},
+  sextondeP:{name:"Punkterad sextondel",beats:0.375,filled:true,stem:true,flag:true, dot:true, flag2:true}
 };
 const PLAIN_VALUE_ORDER = ["hel","halv","fjarde","attonde","sextonde"];
-const DOTTED_VALUE_ORDER = ["halvP","fjardeP","attondeP"];
+const DOTTED_VALUE_ORDER = ["helP","halvP","fjardeP","attondeP","sextondeP"];
 const VALUE_ORDER = PLAIN_VALUE_ORDER.concat(DOTTED_VALUE_ORDER);
-const REST_NAMES = {hel:"Helnotspaus",halvP:"Punkterad halvnotspaus",halv:"Halvnotspaus",
+const REST_NAMES = {helP:"Punkterad helnotspaus",hel:"Helnotspaus",
+  halvP:"Punkterad halvnotspaus",halv:"Halvnotspaus",
   fjardeP:"Punkterad fjärdedelspaus",fjarde:"Fjärdedelspaus",
-  attondeP:"Punkterad åttondelspaus",attonde:"Åttondelspaus",sextonde:"Sextondelspaus"};
+  attondeP:"Punkterad åttondelspaus",attonde:"Åttondelspaus",
+  sextonde:"Sextondelspaus",sextondeP:"Punkterad sextondelspaus"};
 const KEYSIGS = {
   C:  {label:"C-dur",  alter:{}},
   G:  {label:"G-dur",  alter:{F:1}},
@@ -294,9 +298,11 @@ function noteCenters(items, barX, barW){
   return segs.map(w => { const c = x + w / 2; x += w; return c; });
 }
 function fmtBeats(b){
-  const r = Math.round(b * 4) / 4;
+  const r = Math.round(b * 8) / 8; /* punkterad sextondel = ⅜ pulsslag */
   const whole = Math.floor(r), frac = r - whole;
-  const fracStr = frac === 0.25 ? "¼" : frac === 0.5 ? "½" : frac === 0.75 ? "¾" : "";
+  const fracStr = frac === 0.125 ? "⅛" : frac === 0.25 ? "¼" : frac === 0.375 ? "⅜" :
+                  frac === 0.5 ? "½" : frac === 0.625 ? "⅝" : frac === 0.75 ? "¾" :
+                  frac === 0.875 ? "⅞" : "";
   if (whole === 0) return fracStr || "0";
   return whole + fracStr;
 }
@@ -483,16 +489,21 @@ function gClefSVG(x, topY){
     '<path d="M62 38 C59 78 57 128 56 170 C55 188 44 196 35 188 C27 181 32 168 43 168"/></g>';
 }
 function fClefSVG(x, topY){
-  /* Hand-drawn F-klav: curve + two dots around the F line (2nd line from top). */
-  const fY = topY + GAP; /* F line */
-  return '<g fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round">' +
-    '<path d="M' + (x-16) + ' ' + (fY+34) + ' C' + (x-20) + ' ' + (fY+8) + ' ' + (x-12) + ' ' + (fY-14) +
-    ' ' + (x+4) + ' ' + (fY-16) + ' C' + (x+24) + ' ' + (fY-18) + ' ' + (x+30) + ' ' + (fY+2) +
-    ' ' + (x+16) + ' ' + (fY+16) + ' C' + (x+4) + ' ' + (fY+28) + ' ' + (x-8) + ' ' + (fY+30) +
-    ' ' + (x-16) + ' ' + (fY+34) + '"/></g>' +
-    '<circle cx="' + (x-13) + '" cy="' + (fY-8) + '" r="6.5" fill="' + INK + '"/>' +
-    '<circle cx="' + (x+38) + '" cy="' + (fY-HALF) + '" r="4" fill="' + INK + '"/>' +
-    '<circle cx="' + (x+38) + '" cy="' + (fY+HALF) + '" r="4" fill="' + INK + '"/>';
+  /* F-klav som fylld form: prick på F-linjen (2:a linjen uppifrån), båge som
+     sväller upptill/höger och smalnar av till en svans nedåt vänster,
+     plus de två prickarna i mellanrummen över och under F-linjen. */
+  const fY = topY + GAP; /* F-linjen */
+  const P = (dx, dy) => (x + dx) + " " + (fY + dy);
+  return '<path fill="' + INK + '" d="M' + P(-14,0) +
+    " C" + P(-12,-16) + " " + P(-2,-24) + " " + P(10,-22) +
+    " C" + P(24,-20) + " " + P(28,-8) + " " + P(22,4) +
+    " C" + P(16,16) + " " + P(4,22) + " " + P(-6,23) +
+    " C" + P(-1,16) + " " + P(8,12) + " " + P(13,2) +
+    " C" + P(17,-6) + " " + P(12,-13) + " " + P(2,-14) +
+    " C" + P(-6,-15) + " " + P(-11,-8) + " " + P(-14,0) + ' Z"/>' +
+    '<circle cx="' + (x-13) + '" cy="' + fY + '" r="6" fill="' + INK + '"/>' +
+    '<circle cx="' + (x+30) + '" cy="' + (fY-HALF) + '" r="3.8" fill="' + INK + '"/>' +
+    '<circle cx="' + (x+30) + '" cy="' + (fY+HALF) + '" r="3.8" fill="' + INK + '"/>';
 }
 function noteHeadSVG(cx, cy, value, color){
   const v = VALUES[value];
@@ -508,11 +519,20 @@ function stemFlagSVG(cx, cy, value, up, color){
   let s = '<line x1="' + sx + '" y1="' + cy + '" x2="' + sx + '" y2="' + ey +
           '" stroke="' + color + '" stroke-width="2.6"/>';
   if (v.flag){
-    const flagPath = fy => '<path d="M' + sx + ' ' + fy + ' C' + (sx+9) + ' ' + (fy + (up?6:-6)) + ' ' +
-         (sx+11) + ' ' + (fy + (up?20:-20)) + ' ' + (sx+2) + ' ' + (fy + (up?30:-30)) +
-         '" fill="none" stroke="' + color + '" stroke-width="3.4" stroke-linecap="round"/>';
+    /* Flagga som fylld gravyrform: fäster i skaftets ände, sväller utåt
+       höger och smalnar av till en spets mot nothuvudet — böjer sig
+       aldrig in i skaftet. Skaft ner = spegelvänd, fortfarande höger sida. */
+    const dir = up ? 1 : -1;
+    const flagPath = fy => {
+      const P = (dx, dy) => (sx + dx) + " " + (fy + dir * dy);
+      return '<path fill="' + color + '" d="M' + P(0,0) +
+        " C" + P(3,2) + " " + P(11,6) + " " + P(13.5,14) +
+        " C" + P(14.5,21) + " " + P(9,30) + " " + P(1.5,36) +
+        " C" + P(6.5,28) + " " + P(8,20) + " " + P(6.5,13) +
+        " C" + P(5,8) + " " + P(2,5) + " " + P(0,3) + ' Z"/>';
+    };
     s += flagPath(ey);
-    if (v.flag2) s += flagPath(ey + (up ? 15 : -15)); /* sextondel: dubbel flagga */
+    if (v.flag2) s += flagPath(ey + dir * 14); /* sextondel: dubbel flagga */
   }
   return s;
 }
@@ -523,7 +543,7 @@ function dotSVG(cx, cy, onLine, color){
 function restSVG(cx, bottomY, value, color){
   const midY = bottomY - 2 * GAP; /* middle line */
   let s = "";
-  if (value === "hel" || value === "halvP"){
+  if (value === "hel" || value === "helP" || value === "halvP"){
     /* hangs from 2nd line from top */
     const y = bottomY - 3 * GAP;
     s = '<rect x="' + (cx-12) + '" y="' + y + '" width="24" height="9" fill="' + color + '"/>';
@@ -538,20 +558,21 @@ function restSVG(cx, bottomY, value, color){
     s = '<circle cx="' + (cx+4) + '" cy="' + (midY-12) + '" r="6" fill="' + color + '"/>' +
         '<path d="M' + (cx+9) + ' ' + (midY-16) + ' L' + (cx-7) + ' ' + (midY+22) +
         '" stroke="' + color + '" stroke-width="3.4" stroke-linecap="round"/>';
-    if (value === "sextonde") /* extra prick = sextondelspaus */
+    if (value === "sextonde" || value === "sextondeP") /* extra prick = sextondelspaus */
       s += '<circle cx="' + (cx+1) + '" cy="' + (midY+4) + '" r="6" fill="' + color + '"/>';
   }
   if (VALUES[value].dot) s += '<circle cx="' + (cx+22) + '" cy="' + (midY-HALF) + '" r="3.6" fill="' + color + '"/>';
   return s;
 }
 function miniIconSVG(value, rest){
-  /* small toolbar icon, staff-less */
+  /* small toolbar icon, staff-less, scaled so stem+flag fit the button */
   if (rest) return '<svg width="34" height="44" viewBox="0 0 34 44">' +
-    restSVG(15, 44, value, INK) + '</svg>';
-  const up = true, cx = 13, cy = 32;
+    '<g transform="translate(4 6) scale(0.72)">' + restSVG(15, 58, value, INK) + '</g></svg>';
+  const up = true, cx = 13, cy = 46;
   return '<svg width="34" height="44" viewBox="0 0 34 44">' +
+    '<g transform="translate(5 7) scale(0.66)">' +
     stemFlagSVG(cx, cy, value, up, INK) + noteHeadSVG(cx, cy, value, INK) +
-    (VALUES[value].dot ? dotSVG(cx, cy, false, INK) : "") + '</svg>';
+    (VALUES[value].dot ? dotSVG(cx, cy, false, INK) : "") + '</g></svg>';
 }
 /* ---- Rendering ---- */
 /* Dynamisk bredd: täta takter (många sextondelar) gör hela systemet bredare
@@ -776,8 +797,13 @@ function placeAt(barIdx, staff, x, y, top, barX){
   const items = state.bars[barIdx][staff];
   const beats = VALUES[selValue].beats;
   if (barBeats(items) + beats > state.capacity + 1e-9){
-    setMsg("Takten är full! " + fmtBeats(barBeats(items)) + "/" + state.capacity +
-           " pulsslag – välj ett kortare notvärde eller en annan takt.", "bad");
+    if (beats > state.capacity + 1e-9)
+      setMsg((isRest ? REST_NAMES[selValue] : VALUES[selValue].name) + " är " +
+             fmtBeats(beats) + " pulsslag – den får inte plats i en " +
+             state.capacity + "/4-takt. Välj ett kortare notvärde.", "bad");
+    else
+      setMsg("Takten är full! " + fmtBeats(barBeats(items)) + "/" + state.capacity +
+             " pulsslag – välj ett kortare notvärde eller en annan takt.", "bad");
     return;
   }
   const centers = noteCenters(items, barX, barW);
