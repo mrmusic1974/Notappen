@@ -82,6 +82,16 @@ select:focus,input[type=text]:focus{outline:none;border-color:var(--accent)}
 .pKey.active{background:linear-gradient(180deg,var(--pink),var(--warm));color:#fff}
 .pKey.active .kName{color:#fff}
 .pKey.black.active{background:linear-gradient(180deg,var(--pink),#c93d78)}
+#eraserBtn.on{background:var(--bad);border-color:var(--bad);color:#fff}
+#stage.eraser svg{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%A7%BD%3C/text%3E%3C/svg%3E") 6 26, pointer}
+#stage.eraser [data-note]:hover{filter:drop-shadow(0 0 7px rgba(214,69,90,.95))}
+#stage.eraser [data-note]:hover ellipse,
+#stage.eraser [data-note]:hover path,
+#stage.eraser [data-note]:hover rect,
+#stage.eraser [data-note]:hover circle:not([fill="transparent"]):not([fill="none"]){fill:#d6455a;stroke:#d6455a}
+#stage.eraser [data-note]:hover line{stroke:#d6455a}
+#stage.eraser [data-note]:hover text{fill:#d6455a}
+#stage.eraser [data-note]:hover circle[fill="transparent"]{fill:rgba(214,69,90,.14)}
 #msg{min-height:26px;text-align:center;font-weight:700;margin:10px 0 2px;color:var(--muted)}
 #msg.bad{color:var(--bad)} #msg.good{color:var(--good)}
 #selBar{display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
@@ -187,6 +197,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       </div>
       <div class="trow">
         <button type="button" id="undoBtn">↩ Ångra</button>
+        <button type="button" id="eraserBtn" aria-pressed="false" title="Radergummi: klicka på en not eller paus för att ta bort just den">🧽 Radergummi</button>
         <button type="button" id="addBarBtn">➕ Rad (4 takter)</button>
         <button type="button" id="delBarBtn">➖ Sista raden</button>
         <span style="flex:1"></span>
@@ -244,6 +255,9 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       på en linje eller i ett mellanrum. Under varje takt står taktmatten, till exempel
       <b>3/4 pulsslag</b>. Blir den grön är takten full, precis som den ska vara!
       Klicka på en not för att flytta den upp eller ner, byta förtecken eller ta bort den.
+      Med <b>🧽 Radergummi</b> blir markören ett radergummi: klicka på en not eller paus
+      för att sudda bort just den. Klicka på knappen igen (eller tryck Esc) för att
+      skriva noter igen. Blev det fel? <b>↩ Ångra</b> tar tillbaka det du gjorde.
       Behöver melodin bli längre? Klicka på <b>plusknappen ➕</b> till höger om en rad
       så läggs en ny rad med fyra takter till under den (upp till 64 takter).
       Minusknappen tar bort sista raden. Täta takter med många sextondelar
@@ -267,7 +281,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.8 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
+<footer>Notappen v1.9 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
 Pianoljud: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
 av Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>,
 MP3 via <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a></footer>
@@ -344,6 +358,15 @@ function removeLastRow(bars){
   if (bars.length <= BARS_PER_ROW) return false;
   bars.splice(lastRowStart(bars));
   return true;
+}
+
+/* Ta bort en enskild not/paus (radergummiet). Returnerar det borttagna
+   objektet, eller null om adressen inte finns. */
+function removeItemAt(bars, barIdx, staff, idx){
+  const bar = bars[barIdx];
+  if (!bar || !Array.isArray(bar[staff])) return null;
+  if (idx < 0 || idx >= bar[staff].length) return null;
+  return bar[staff].splice(idx, 1)[0];
 }
 
 function stepLetter(step){ return LETTERS[((step % 7) + 7) % 7]; }
@@ -959,6 +982,7 @@ function emptyBars(n){ return Array.from({length:n}, () => ({G:[], F:[]})); }
 let state = {title:"", clefMode:"G", key:"C", capacity:4, tempo:96,
              showNames:false, bars:emptyBars(4)};
 let selValue = "fjarde", isRest = false, selAcc = null;
+let eraser = false; /* radergummiläge: klick suddar en not/paus */
 let selected = null; /* {bar, staff, idx} */
 let undoStack = [];
 let playing = null;  /* {bar, staff, idx} currently highlighted */
@@ -1119,14 +1143,62 @@ const GAP = 18, HALF = GAP / 2;         /* staff line spacing */
 const INK = "#1e2433", ACCENT = "#6c5ce7", PINK = "#ef6ea0";
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
 
+/* G-klav som fyllda band med varierande tjocklek (som gravyr), ritad i
+   enheter av linjemellanrum med origo på G-linjen (2:a linjen nerifrån).
+   Spiralen är centrerad på G-linjen, toppen går ca 1,3 mellanrum över
+   översta linjen och svansen ca 1,5 mellanrum under nedersta linjen. */
+function ribbonPath(segs, widths){
+  const pts = [];
+  segs.forEach(seg => {
+    for (let i = 0; i < 28; i++){
+      const t = i / 28, u = 1 - t;
+      pts.push([u*u*u*seg[0][0] + 3*u*u*t*seg[1][0] + 3*u*t*t*seg[2][0] + t*t*t*seg[3][0],
+                u*u*u*seg[0][1] + 3*u*u*t*seg[1][1] + 3*u*t*t*seg[2][1] + t*t*t*seg[3][1]]);
+    }
+  });
+  pts.push(segs[segs.length-1][3]);
+  const left = [], right = [], n = pts.length;
+  pts.forEach((pt, i) => {
+    const a = pts[Math.max(0, i-1)], b = pts[Math.min(n-1, i+1)];
+    let dx = b[0]-a[0], dy = b[1]-a[1];
+    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+    const f = i/(n-1) * (widths.length-1), j = Math.floor(f), fr = f-j;
+    const w = widths[j]*(1-fr) + widths[Math.min(j+1, widths.length-1)]*fr;
+    left.push((pt[0]-dy*w/2).toFixed(3) + " " + (pt[1]+dx*w/2).toFixed(3));
+    right.push((pt[0]+dy*w/2).toFixed(3) + " " + (pt[1]-dx*w/2).toFixed(3));
+  });
+  return "M" + left.join(" L") + " L" + right.reverse().join(" L") + " Z";
+}
+let gClefPaths = null;
 function gClefSVG(x, topY){
-  /* Hand-drawn G-klav (from Nottränaren), spiral centred on the G line. */
-  const s = GAP / 20;
-  return '<g transform="translate(' + (x - 63*s) + ' ' + (topY - 70*s) + ') scale(' + s + ')" ' +
-    'fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round">' +
-    '<path d="M56 52 C64 36 82 40 80 58 C78 78 58 102 47 120 C38 136 40 154 54 160 ' +
-    'C70 167 90 156 91 138 C92 120 76 108 62 113 C48 118 44 134 54 143 C62 150 72 146 74 138"/>' +
-    '<path d="M62 38 C59 78 57 128 56 170 C55 188 44 196 35 188 C27 181 32 168 43 168"/></g>';
+  if (!gClefPaths){
+    const stem = [
+      [[0.30,-4.30],[-0.28,-4.42],[-0.72,-4.05],[-0.64,-3.48]],
+      [[-0.64,-3.48],[-0.58,-3.02],[-0.16,-2.86],[0.04,-2.38]],
+      [[0.04,-2.38],[0.18,-1.72],[0.24,-0.92],[0.22,-0.10]],
+      [[0.22,-0.10],[0.20,0.72],[0.12,1.50],[-0.08,2.02]],
+      [[-0.08,2.02],[-0.26,2.48],[-0.84,2.62],[-1.06,2.24]],
+      [[-1.06,2.24],[-1.24,1.92],[-0.98,1.58],[-0.60,1.62]],
+      [[-0.60,1.62],[-0.32,1.66],[-0.20,1.86],[-0.30,2.02]]
+    ];
+    const belly = [
+      [[-0.40,-2.20],[0.10,-2.08],[0.76,-1.84],[1.06,-1.30]],
+      [[1.06,-1.30],[1.30,-0.72],[1.12,0.08],[0.66,0.56]],
+      [[0.66,0.56],[0.10,1.10],[-0.78,1.08],[-1.10,0.48]],
+      [[-1.10,0.48],[-1.34,-0.12],[-0.92,-0.78],[-0.30,-0.92]],
+      [[-0.30,-0.92],[0.34,-1.06],[0.82,-0.66],[0.78,-0.18]],
+      [[0.78,-0.18],[0.74,0.28],[0.32,0.48],[0.02,0.34]],
+      [[0.02,0.34],[-0.20,0.24],[-0.26,0.02],[-0.12,-0.14]]
+    ];
+    gClefPaths =
+      '<path d="' + ribbonPath(belly, [0.07,0.20,0.27,0.29,0.25,0.19,0.13,0.05]) + '"/>' +
+      '<path d="' + ribbonPath(stem, [0.07,0.17,0.21,0.22,0.20,0.16,0.12,0.07]) + '"/>' +
+      '<circle cx="0.30" cy="-4.30" r="0.035"/><circle cx="-0.30" cy="2.02" r="0.035"/>' +
+      '<circle cx="-0.40" cy="-2.20" r="0.035"/><circle cx="-0.12" cy="-0.14" r="0.025"/>';
+  }
+  const gLineY = topY + 3 * GAP;
+  return '<g transform="translate(' + x + ' ' + gLineY + ') scale(' + GAP + ')" fill="' + INK + '">' +
+    gClefPaths + '</g>';
 }
 function fClefSVG(x, topY){
   /* F-klav som fylld form: prick på F-linjen (2:a linjen uppifrån), båge som
@@ -1405,6 +1477,9 @@ function syncToolbar(){
   if (document.activeElement !== titleEl) titleEl.value = state.title;
   $("printTitle").textContent = state.title || "Min melodi";
   $("undoBtn").disabled = !undoStack.length;
+  $("eraserBtn").classList.toggle("on", eraser);
+  $("eraserBtn").setAttribute("aria-pressed", eraser ? "true" : "false");
+  $("stage").classList.toggle("eraser", eraser);
   $("addBarBtn").disabled = state.bars.length >= MAX_BARS;
   $("delBarBtn").disabled = state.bars.length <= BARS_PER_ROW;
   /* selected bar */
@@ -1555,11 +1630,37 @@ function placeAt(barIdx, staff, x, y, top, barX){
     setMsg(REST_NAMES[item.value] + " (" + fmtBeats(beats) + " pulsslag)", "good");
   }
 }
+function setEraser(on, quiet){
+  if (eraser === on) return;
+  eraser = on;
+  if (!quiet)
+    setMsg(on ? "🧽 Radergummi på – klicka på en not eller paus för att sudda den. Esc stänger av."
+              : "Radergummi av – nu skriver du noter igen 🎵", "");
+  render();
+}
+function eraseAt(barIdx, staff, idx){
+  const it = state.bars[barIdx] && state.bars[barIdx][staff][idx];
+  if (!it) return;
+  const label = it.type === "rest" ? REST_NAMES[it.value].toLowerCase()
+                : noteName(it.step, it.acc, state.key) + " (" +
+                  VALUES[it.value].name.toLowerCase() + ")";
+  mutate(() => { removeItemAt(state.bars, barIdx, staff, idx); });
+  setMsg("🧽 Suddade " + label + ". Ångra finns om det blev fel ↩", "");
+}
 $("stage").addEventListener("click", evt => {
   const addEl = evt.target.closest("[data-addrow]");
   if (addEl){ addRowUI(+addEl.dataset.addrow); return; }
   if (evt.target.closest("[data-delrow]")){ removeLastRowUI(); return; }
   const noteEl = evt.target.closest("[data-note]");
+  if (eraser){
+    if (noteEl){
+      const p = noteEl.dataset.note.split(",");
+      eraseAt(+p[0], p[1], +p[2]);
+    } else if (evt.target.closest("[data-hit]")){
+      setMsg("🧽 Klicka på själva noten eller pausen du vill sudda.", "");
+    }
+    return;
+  }
   if (noteEl){
     const parts = noteEl.dataset.note.split(",");
     selected = {bar:+parts[0], staff:parts[1], idx:+parts[2]};
@@ -1577,7 +1678,7 @@ $("stage").addEventListener("click", evt => {
 $("stage").addEventListener("mousemove", evt => {
   const ghost = $("ghost"); if (!ghost) return;
   const hit = evt.target.closest("[data-hit]");
-  if (!hit || isRest){ ghost.style.display = "none"; return; }
+  if (!hit || isRest || eraser){ ghost.style.display = "none"; return; }
   const pt = svgPoint(evt); if (!pt) return;
   const staff = hit.dataset.hit.split(",")[1];
   const bottom = +hit.dataset.top + 4 * GAP;
@@ -1591,6 +1692,7 @@ $("stage").addEventListener("mouseleave", () => {
 });
 document.addEventListener("keydown", evt => {
   if (evt.target.tagName === "INPUT" || evt.target.tagName === "SELECT") return;
+  if (evt.key === "Escape" && eraser){ setEraser(false); return; }
   if (!selected) return;
   if (evt.key === "Delete" || evt.key === "Backspace"){ evt.preventDefault(); deleteSelected(); }
   else if (evt.key === "ArrowUp"){ evt.preventDefault(); moveSelected(1); }
@@ -1720,7 +1822,7 @@ function addValueButton(v, row, before){
                 " · " + fmtBeats(VALUES[v].beats) + "</small>";
   b.title = VALUES[v].name + " – " + fmtBeats(VALUES[v].beats) + " pulsslag";
   b.setAttribute("aria-label", b.title);
-  b.addEventListener("click", () => { selValue = v; refreshValueIcons(); render(); });
+  b.addEventListener("click", () => { selValue = v; eraser = false; refreshValueIcons(); render(); });
   if (before) row.insertBefore(b, before); else row.appendChild(b);
 }
 PLAIN_VALUE_ORDER.forEach(v => addValueButton(v, $("valueRow"), $("restToggle")));
@@ -1734,8 +1836,9 @@ function refreshValueIcons(){
   });
 }
 $("restToggle").addEventListener("click", () => {
-  isRest = !isRest; refreshValueIcons(); render();
+  isRest = !isRest; eraser = false; refreshValueIcons(); render();
 });
+$("eraserBtn").addEventListener("click", () => setEraser(!eraser));
 document.querySelectorAll(".accBtn").forEach(b => b.addEventListener("click", () => {
   selAcc = b.dataset.acc === "" ? null : +b.dataset.acc;
   render();
