@@ -178,7 +178,10 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.3 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B</footer>
+<footer>Notappen v1.4 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
+Pianoljud: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
+av Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>,
+MP3 via <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a></footer>
 
 <script>
 "use strict";
@@ -392,6 +395,24 @@ function parseProject(text){
     capacity:d.capacity, tempo:Math.min(180, Math.max(40, +d.tempo || 96)),
     showNames:!!d.showNames, bars:bars};
 }
+/* ---- Pianoljud: Salamander Grand Piano (Alexander Holm, CC BY 3.0),
+   samplingar var tredje halvton C2–C7 i samples.js. Ren logik: vilken
+   sampling som ligger närmast en MIDI-ton och hur mycket den stäms om. ---- */
+const SAMPLE_NOTES = (() => {
+  const roots = [["C",0],["Ds",3],["Fs",6],["A",9]], out = [];
+  for (let oct = 2; oct <= 6; oct++)
+    roots.forEach(r => out.push({name:r[0] + oct, midi:12 * (oct + 1) + r[1]}));
+  out.push({name:"C7", midi:96});
+  return out;
+})();
+function nearestSample(midi, available){
+  let best = null;
+  (available || SAMPLE_NOTES).forEach(s => {
+    if (!best || Math.abs(s.midi - midi) < Math.abs(best.midi - midi)) best = s;
+  });
+  return best;
+}
+function sampleRate(midi, sampleMidi){ return Math.pow(2, (midi - sampleMidi) / 12); }
 /*LOGIC-END*/
 /* ================= App ================= */
 const $ = id => document.getElementById(id);
@@ -432,7 +453,9 @@ function hasNotes(){
   return state.bars.some(b => b.G.length || b.F.length);
 }
 
-/* ---- Sound: piano-ish Web Audio synth (same family as Nottränaren) ---- */
+/* ---- Sound: riktigt piano (Salamander Grand Piano, CC BY 3.0) via
+   samplingar i samples.js, med Web Audio-synth som reserv om samplingarna
+   inte kan laddas (offline/fel) så appen aldrig blir tyst. ---- */
 let audioCtx = null, activeGains = [];
 function ensureAudio(){
   if (!audioCtx){
@@ -442,7 +465,84 @@ function ensureAudio(){
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   return audioCtx;
 }
+let sampleBuffers = {};            /* namn -> AudioBuffer */
+let samplesState = "idle";         /* idle | loading | ready | failed */
+let samplesPromise = null;
+let activeVoices = {};             /* midi -> gain, för dämpning av samma ton */
+function loadSamples(){
+  if (samplesPromise) return samplesPromise;
+  const ctx = ensureAudio();
+  if (!ctx){ samplesState = "failed"; return Promise.resolve(false); }
+  samplesState = "loading";
+  setMsg("Laddar pianoljud… 🎹", "");
+  /* Samplingarna ligger base64-kodade i samples.js (samma repo, ingen CDN)
+     och hämtas först här, vid första uppspelningen. */
+  const loadScript = window.NOTAPPEN_SAMPLES ? Promise.resolve()
+    : new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = "samples.js";
+        el.onload = resolve;
+        el.onerror = reject;
+        document.head.appendChild(el);
+      });
+  samplesPromise = loadScript.then(() => Promise.all(SAMPLE_NOTES.map(s => {
+    const b64 = window.NOTAPPEN_SAMPLES && window.NOTAPPEN_SAMPLES[s.name];
+    if (!b64) return Promise.resolve();
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return ctx.decodeAudioData(bytes.buffer)
+      .then(decoded => { sampleBuffers[s.name] = decoded; })
+      .catch(() => {});
+  }))).catch(() => {}).then(() => {
+    const got = Object.keys(sampleBuffers).length;
+    samplesState = got ? "ready" : "failed";
+    if ($("msg").textContent.indexOf("Laddar pianoljud") === 0)
+      setMsg(got ? "Pianoljudet är laddat 🎹" : "", got ? "good" : "");
+    return got > 0;
+  });
+  return samplesPromise;
+}
+function playSampled(midi, seconds, delay){
+  const ctx = audioCtx;
+  const loaded = SAMPLE_NOTES.filter(s => sampleBuffers[s.name]);
+  const sample = nearestSample(midi, loaded);
+  if (!sample) return false;
+  const t0 = ctx.currentTime + (delay || 0);
+  const dur = Math.max(0.18, seconds || 0.6);
+  /* Dämpa en tidigare ton med samma tonhöjd (som pianots dämpare). */
+  const prev = activeVoices[midi];
+  if (prev){
+    try{
+      if (prev.gain.cancelAndHoldAtTime) prev.gain.cancelAndHoldAtTime(t0);
+      else prev.gain.cancelScheduledValues(t0);
+      prev.gain.setTargetAtTime(0.0001, t0, 0.03);
+    }catch(e){}
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = sampleBuffers[sample.name];
+  src.playbackRate.value = sampleRate(midi, sample.midi);
+  const gain = ctx.createGain();
+  const releaseAt = t0 + Math.max(dur, 0.25);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(0.7, t0 + 0.008);
+  gain.gain.setValueAtTime(0.7, releaseAt);
+  gain.gain.exponentialRampToValueAtTime(0.0001, releaseAt + 0.45);
+  src.connect(gain); gain.connect(ctx.destination);
+  activeGains.push(gain);
+  const voice = {gain:gain.gain};
+  activeVoices[midi] = voice;
+  src.onended = () => { if (activeVoices[midi] === voice) delete activeVoices[midi]; };
+  src.start(t0);
+  src.stop(releaseAt + 0.6);
+  return true;
+}
 function playMidi(midi, seconds, delay){
+  const ctx = ensureAudio(); if (!ctx) return;
+  if (samplesState === "idle") loadSamples();
+  if (samplesState === "ready" && playSampled(midi, seconds, delay)) return;
+  playSynth(midi, seconds, delay);
+}
+function playSynth(midi, seconds, delay){
   const ctx = ensureAudio(); if (!ctx) return;
   const t0 = ctx.currentTime + (delay || 0);
   const dur = Math.max(0.18, seconds || 0.6);
@@ -892,11 +992,14 @@ function moveSelected(dir){
 }
 /* ---- Playback ---- */
 let playTimer = null, loopOn = false, metroOn = false, isPlaying = false;
+let playRequest = 0;
 function stopPlayback(){
   isPlaying = false;
+  playRequest++;
   if (playTimer){ clearInterval(playTimer); playTimer = null; }
   activeGains.forEach(g => { try{ g.disconnect(); }catch(e){} });
   activeGains = [];
+  activeVoices = {};
   playing = null;
   $("playBtn").textContent = "▶ Spela";
   render();
@@ -908,6 +1011,18 @@ function startPlayback(){
   ensureAudio();
   isPlaying = true;
   $("playBtn").textContent = "⏹ Stopp";
+  /* Vänta kort på pianoljudet första gången så hela melodin får riktigt
+     piano; tar det för lång tid eller misslyckas det spelar synthen. */
+  if (samplesState === "idle" || samplesState === "loading"){
+    const req = playRequest;
+    Promise.race([loadSamples(),
+                  new Promise(res => setTimeout(res, 3000))])
+      .then(() => { if (isPlaying && playRequest === req) beginPlayback(events); });
+    return;
+  }
+  beginPlayback(events);
+}
+function beginPlayback(events){
   const spb = 60 / state.tempo;
   const totalBeats = state.bars.length * state.capacity;
   const ctx = audioCtx;

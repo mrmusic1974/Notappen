@@ -18,7 +18,8 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
   via Paus-knappen. Flaggor och F-klav ritade som riktig notgravyr
 - **Förtecken** per not: kors ♯, b ♭ och återställning ♮
 - **Taktmatte** under varje takt (t.ex. 3/4 pulsslag) med färg: grön = full takt
-- **Uppspelning** med pianoljud, tempo, loop och metronom; aktuell not markeras
+- **Uppspelning** med riktigt pianoljud (samplingar, se nedan), tempo, loop och
+  metronom; aktuell not markeras
 - **Redigering:** klicka på en not för att flytta den tonsteg upp/ner, byta förtecken
   eller ta bort; ångra
 - **Dynamiska rader:** plusknappen ➕ till höger om en rad lägger till en ny rad
@@ -37,8 +38,19 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
 
 ## Teknik
 
-En enda statisk `index.html`, ingen byggprocess, inga externa filer.
-Ljud via Web Audio. Tonhöjder, förtecken, taktmatte, MIDI-export och
-spara/öppna-rundresa och notavstånd är verifierade med automatiska kontroller.
+En enda statisk `index.html`, ingen byggprocess. Ljud via Web Audio:
+riktiga pianosamplingar i `samples.js` (21 MP3-samplingar base64-kodade,
+C2–C7 var tredje halvton, totalt ca 1,8 MB, laddas vid första
+uppspelningen) med en
+synth som reserv om samplingarna inte kan laddas. Tonhöjder, förtecken,
+taktmatte, MIDI-export, spara/öppna-rundresa, notavstånd och
+samplingval är verifierade med automatiska kontroller.
+
+## Pianoljud – licens
+
+Pianoljud: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3)
+av Alexander Holm (Yamaha C5), licens
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+MP3-filer via [Tone.js](https://tonejs.github.io/audio/salamander/).
 
 Byggd tillsammans med Johan Lindeberg, musiklärare på Trönninge skola, Varberg.
