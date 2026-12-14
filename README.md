@@ -1,0 +1,38 @@
+# Notappen 🎵
+
+Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervisningen
+(årskurs 4–9, Chromebook-vänligt). Eleverna skriver själva; inga färdiga melodier.
+
+**Live:** https://mrmusic1974.github.io/Notappen/
+
+## Funktioner
+
+- **Klicka i notsystemet** för att sätta noter på linje eller i mellanrum
+- **G-klav, F-klav eller piano** (båda klaverna tillsammans)
+- **Tonarter:** C-, G-, D-, F- och B♭-dur med riktiga förtecken som påverkar ljudet
+  (internationell notation B♭ och B)
+- **Taktarter:** 2/4, 3/4 och 4/4
+- **Notvärden:** helnot, punkterad halvnot, halvnot, punkterad fjärdedel, fjärdedel,
+  punkterad åttondel, åttondel och sextondel – plus pauser i alla värden
+- **Förtecken** per not: kors ♯, b ♭ och återställning ♮
+- **Taktmatte** under varje takt (t.ex. 3/4 pulsslag) med färg: grön = full takt
+- **Uppspelning** med pianoljud, tempo, loop och metronom; aktuell not markeras
+- **Redigering:** klicka på en not för att flytta den tonsteg upp/ner, byta förtecken
+  eller ta bort; ångra; lägg till/ta bort takter (upp till 16)
+- **Tonnamn** kan visas på noterna
+
+## Spara på tre sätt
+
+1. **Automatiskt** i webbläsaren (localStorage) – samma Chromebook nästa lektion,
+   melodin ligger kvar. Indikatorn visar ”Sparat ✓” med klockslag.
+2. **💾 Spara fil / 📂 Öppna fil** – projektfil (.json) med hela melodin
+   (noter, klav, tonart, taktart, tempo, titel) för att fortsätta på en annan dator.
+3. **🎧 Ladda ner MIDI** för Soundtrap/DAW, och **🖨️ Skriv ut** för papper/PDF.
+
+## Teknik
+
+En enda statisk `index.html`, ingen byggprocess, inga externa filer.
+Ljud via Web Audio. Tonhöjder, förtecken, taktmatte, MIDI-export och
+spara/öppna-rundresa är verifierade med automatiska kontroller (619 st).
+
+Byggd tillsammans med Johan Lindeberg, musiklärare på Trönninge skola, Varberg.
