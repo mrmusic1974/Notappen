@@ -62,7 +62,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
   body{background:#fff} header,.toolbar,#msg,#selBar,.help,footer{display:none!important}
   main{padding:0} .card{box-shadow:none;border:none;padding:0}
   #printTitle{display:block;text-align:center;font-size:28px;margin:10px 0 4px}
-  #stage svg{min-width:0}
+  #stage svg{width:100%!important;min-width:0!important}
   .no-print{display:none!important}
 }
 </style>
@@ -156,7 +156,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       Klicka på en not för att flytta den upp eller ner, byta förtecken eller ta bort den.
       Behöver melodin bli längre? Klicka på <b>plusknappen ➕</b> till höger om en rad
       så läggs en ny rad med fyra takter till under den (upp till 64 takter).
-      Minusknappen tar bort sista raden.
+      Minusknappen tar bort sista raden. Täta takter med många sextondelar
+      blir automatiskt bredare – scrolla i sidled om det behövs.
       Toner utanför linjerna får <b>hjälpstreck</b>.
       <br><b>Spara på tre sätt:</b>
       1) Melodin <b>sparas automatiskt</b> i den här webbläsaren – öppna Notappen på samma
@@ -261,6 +262,25 @@ function keySigPositions(clef, key){
 }
 function barBeats(items){
   return items.reduce((s, it) => s + VALUES[it.value].beats, 0);
+}
+/* Notavstånd: segmentbredd skalar med sqrt(notvärde) (gravyrpraxis),
+   med minsta avstånd så sextondelar aldrig krockar. Förtecken får extra plats. */
+const MIN_NOTE_GAP = 30;
+function segmentWidths(items, innerW){
+  const raw = items.map(it => Math.max(MIN_NOTE_GAP,
+    40 * Math.sqrt(VALUES[it.value].beats) +
+    (it.type === "note" && it.acc !== null && it.acc !== undefined ? 24 : 0)));
+  const sum = raw.reduce((a, b) => a + b, 0);
+  if (innerW && sum > 0 && sum < innerW) return raw.map(w => w * innerW / sum);
+  return raw;
+}
+function requiredInnerWidth(items){
+  return segmentWidths(items, 0).reduce((a, b) => a + b, 0);
+}
+function noteCenters(items, barX, barW){
+  const segs = segmentWidths(items, barW - 56);
+  let x = barX + 28;
+  return segs.map(w => { const c = x + w / 2; x += w; return c; });
 }
 function fmtBeats(b){
   const r = Math.round(b * 4) / 4;
@@ -477,8 +497,8 @@ function stemFlagSVG(cx, cy, value, up, color){
   let s = '<line x1="' + sx + '" y1="' + cy + '" x2="' + sx + '" y2="' + ey +
           '" stroke="' + color + '" stroke-width="2.6"/>';
   if (v.flag){
-    const flagPath = fy => '<path d="M' + sx + ' ' + fy + ' C' + (sx+16) + ' ' + (fy + (up?6:-6)) + ' ' +
-         (sx+18) + ' ' + (fy + (up?20:-20)) + ' ' + (sx+4) + ' ' + (fy + (up?30:-30)) +
+    const flagPath = fy => '<path d="M' + sx + ' ' + fy + ' C' + (sx+9) + ' ' + (fy + (up?6:-6)) + ' ' +
+         (sx+11) + ' ' + (fy + (up?20:-20)) + ' ' + (sx+2) + ' ' + (fy + (up?30:-30)) +
          '" fill="none" stroke="' + color + '" stroke-width="3.4" stroke-linecap="round"/>';
     s += flagPath(ey);
     if (v.flag2) s += flagPath(ey + (up ? 15 : -15)); /* sextondel: dubbel flagga */
@@ -523,18 +543,31 @@ function miniIconSVG(value, rest){
     (VALUES[value].dot ? dotSVG(cx, cy, false, INK) : "") + '</svg>';
 }
 /* ---- Rendering ---- */
-const W = 1020, RIGHT = 964; /* RIGHT = notsystemets högerkant, plusknapp till höger om den */
+/* Dynamisk bredd: täta takter (många sextondelar) gör hela systemet bredare
+   och stageWrap scrollar i sidled, så noterna alltid får plats. */
+function layout(){
+  const lx = leftX();
+  const defaultBarW = (964 - lx) / BARS_PER_ROW;
+  let required = 0;
+  state.bars.forEach(bar => staves().forEach(staff => {
+    required = Math.max(required, requiredInnerWidth(bar[staff]));
+  }));
+  const barW = Math.max(defaultBarW, required + 56);
+  const RIGHT = lx + BARS_PER_ROW * barW;
+  return {lx:lx, barW:barW, RIGHT:RIGHT, W:RIGHT + 56};
+}
 function staves(){ return state.clefMode === "GF" ? ["G","F"] : [state.clefMode]; }
 function leftX(){
   return 16 + 56 + keySigPositions("G", state.key).length * 17 + 36;
 }
 function render(){
-  const lx = leftX(), barW = (RIGHT - lx) / BARS_PER_ROW;
+  const lay = layout(), lx = lay.lx, barW = lay.barW, RIGHT = lay.RIGHT, W = lay.W;
   const grand = state.clefMode === "GF";
   const rowH = grand ? 318 : 196;
   const rows = Math.ceil(state.bars.length / BARS_PER_ROW);
   const H = rows * rowH + 8;
-  let s = '<svg id="score" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Notsystem">';
+  let s = '<svg id="score" viewBox="0 0 ' + W + ' ' + H + '" style="min-width:' +
+          Math.round(W * 0.96) + 'px" role="img" aria-label="Notsystem">';
   state.bars.forEach((bar, bi) => {
     const row = Math.floor(bi / BARS_PER_ROW), col = bi % BARS_PER_ROW;
     const rowY = row * rowH + 4;
@@ -593,11 +626,9 @@ function render(){
     /* notes */
     staves().forEach(staff => {
       const top = staffTop[staff], bottom = top + 4 * GAP;
-      let cum = 0;
+      const centers = noteCenters(bar[staff], barX, barW);
       bar[staff].forEach((it, idx) => {
-        const beats = VALUES[it.value].beats;
-        const cx = barX + 28 + ((cum + beats / 2) / state.capacity) * (barW - 56);
-        cum += beats;
+        const cx = centers[idx];
         const isSel = selected && selected.bar === bi && selected.staff === staff && selected.idx === idx;
         const isPlay = playing && playing.bar === bi && playing.staff === staff && playing.idx === idx;
         const color = isPlay ? "#00857a" : isSel ? PINK : INK;
@@ -618,7 +649,7 @@ function render(){
             if (lp === 0 || lp === 8) break;
           }
           if (it.acc !== null && it.acc !== undefined){
-            s += '<text x="' + (cx - 25) + '" y="' + (cy + 10) + '" text-anchor="middle" ' +
+            s += '<text x="' + (cx - 22) + '" y="' + (cy + 10) + '" text-anchor="middle" ' +
                  'font-size="30" font-weight="700" fill="' + color + '">' +
                  (it.acc === 1 ? "♯" : it.acc === -1 ? "♭" : "♮") + '</text>';
           }
@@ -665,15 +696,15 @@ function render(){
     s += '<g class="no-print" data-addrow="' + row + '" style="cursor:' +
          (full ? "default" : "pointer") + '" opacity="' + (full ? "0.35" : "1") + '">' +
          '<title>Lägg till en ny rad med fyra takter under den här raden</title>' +
-         '<circle cx="992" cy="' + cy + '" r="21" fill="' + ACCENT + '"/>' +
-         '<text x="992" y="' + (cy + 11) + '" text-anchor="middle" font-size="32" ' +
+         '<circle cx="' + (RIGHT + 28) + '" cy="' + cy + '" r="21" fill="' + ACCENT + '"/>' +
+         '<text x="' + (RIGHT + 28) + '" y="' + (cy + 11) + '" text-anchor="middle" font-size="32" ' +
          'font-weight="800" fill="#fff" style="pointer-events:none">+</text></g>';
     if (row === rows - 1 && rows > 1){
       s += '<g class="no-print" data-delrow="1" style="cursor:pointer">' +
            '<title>Ta bort sista raden</title>' +
-           '<circle cx="992" cy="' + (cy + 54) + '" r="16" fill="#fff" stroke="' + PINK +
+           '<circle cx="' + (RIGHT + 28) + '" cy="' + (cy + 54) + '" r="16" fill="#fff" stroke="' + PINK +
            '" stroke-width="2.6"/>' +
-           '<text x="992" y="' + (cy + 63) + '" text-anchor="middle" font-size="26" ' +
+           '<text x="' + (RIGHT + 28) + '" y="' + (cy + 63) + '" text-anchor="middle" font-size="26" ' +
            'font-weight="800" fill="' + PINK + '" style="pointer-events:none">−</text></g>';
     }
   }
@@ -730,7 +761,7 @@ function clampPos(p, staff){
 }
 function placeAt(barIdx, staff, x, y, top, barX){
   const bottom = top + 4 * GAP;
-  const barW = (RIGHT - leftX()) / BARS_PER_ROW;
+  const barW = layout().barW;
   const items = state.bars[barIdx][staff];
   const beats = VALUES[selValue].beats;
   if (barBeats(items) + beats > state.capacity + 1e-9){
@@ -738,12 +769,10 @@ function placeAt(barIdx, staff, x, y, top, barX){
            " pulsslag – välj ett kortare notvärde eller en annan takt.", "bad");
     return;
   }
-  const beatPos = ((x - barX - 28) / (barW - 56)) * state.capacity;
-  let insertAt = items.length, cum = 0;
+  const centers = noteCenters(items, barX, barW);
+  let insertAt = items.length;
   for (let i = 0; i < items.length; i++){
-    const b = VALUES[items[i].value].beats;
-    if (cum + b / 2 > beatPos){ insertAt = i; break; }
-    cum += b;
+    if (x < centers[i]){ insertAt = i; break; }
   }
   let item;
   if (isRest){

@@ -22,6 +22,8 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
 - **Dynamiska rader:** plusknappen ➕ till höger om en rad lägger till en ny rad
   med fyra takter under den (upp till 64 takter); minusknappen tar bort sista raden
 - **Tonnamn** kan visas på noterna
+- **Notavstånd** skalar med notvärdet; täta takter med sextondelar blir
+  automatiskt bredare (scrolla i sidled) så noterna aldrig krockar
 
 ## Spara på tre sätt
 
@@ -35,6 +37,6 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
 
 En enda statisk `index.html`, ingen byggprocess, inga externa filer.
 Ljud via Web Audio. Tonhöjder, förtecken, taktmatte, MIDI-export och
-spara/öppna-rundresa är verifierade med automatiska kontroller (619 st).
+spara/öppna-rundresa och notavstånd är verifierade med automatiska kontroller.
 
 Byggd tillsammans med Johan Lindeberg, musiklärare på Trönninge skola, Varberg.
