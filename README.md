@@ -9,7 +9,9 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
 
 - **Klicka i notsystemet** för att sätta noter på linje eller i mellanrum
 - **G-klav, F-klav eller piano** (båda klaverna tillsammans)
-- **Tonarter:** C-, G-, D-, F- och B♭-dur med riktiga förtecken som påverkar ljudet
+- **Tonarter:** alla 15 durtonarter – kors-tonarterna G, D, A, E, B, F♯ och C♯
+  samt b-tonarterna F, B♭, E♭, A♭, D♭, G♭ och C♭ – med förtecken i rätt ordning
+  och placering i både G- och F-klav, som påverkar ljudet och MIDI-exporten
   (internationell notation B♭ och B)
 - **Taktarter:** 2/4, 3/4 och 4/4
 - **Notvärden** i egen rad (helnot, halvnot, fjärdedel, åttondel, sextondel) och

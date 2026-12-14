@@ -92,11 +92,27 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
         <button type="button" class="clefBtn" data-clef="GF">🎹 Piano (G + F)</button>
         <span class="lbl" style="min-width:auto;margin-left:10px">Tonart</span>
         <select id="keySel" aria-label="Tonart">
-          <option value="C">C-dur (inga förtecken)</option>
-          <option value="G">G-dur (1 ♯)</option>
-          <option value="D">D-dur (2 ♯)</option>
-          <option value="F">F-dur (1 ♭)</option>
-          <option value="Bb">B♭-dur (2 ♭)</option>
+          <optgroup label="Inga förtecken">
+            <option value="C">C-dur (inga förtecken)</option>
+          </optgroup>
+          <optgroup label="Kors-tonarter ♯">
+            <option value="G">G-dur (1 ♯)</option>
+            <option value="D">D-dur (2 ♯)</option>
+            <option value="A">A-dur (3 ♯)</option>
+            <option value="E">E-dur (4 ♯)</option>
+            <option value="B">B-dur (5 ♯)</option>
+            <option value="Fs">F♯-dur (6 ♯)</option>
+            <option value="Cs">C♯-dur (7 ♯)</option>
+          </optgroup>
+          <optgroup label="B-tonarter ♭">
+            <option value="F">F-dur (1 ♭)</option>
+            <option value="Bb">B♭-dur (2 ♭)</option>
+            <option value="Eb">E♭-dur (3 ♭)</option>
+            <option value="Ab">A♭-dur (4 ♭)</option>
+            <option value="Db">D♭-dur (5 ♭)</option>
+            <option value="Gb">G♭-dur (6 ♭)</option>
+            <option value="Cb">C♭-dur (7 ♭)</option>
+          </optgroup>
         </select>
         <span class="lbl" style="min-width:auto;margin-left:10px">Taktart</span>
         <button type="button" class="timeBtn" data-time="2">2/4</button>
@@ -178,7 +194,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.4 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
+<footer>Notappen v1.5 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
 Pianoljud: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
 av Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>,
 MP3 via <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a></footer>
@@ -211,12 +227,24 @@ const REST_NAMES = {helP:"Punkterad helnotspaus",hel:"Helnotspaus",
   fjardeP:"Punkterad fjärdedelspaus",fjarde:"Fjärdedelspaus",
   attondeP:"Punkterad åttondelspaus",attonde:"Åttondelspaus",
   sextonde:"Sextondelspaus",sextondeP:"Punkterad sextondelspaus"};
+/* Alla 15 durtonarter. Kors: F♯ C♯ G♯ D♯ A♯ E♯ B♯.
+   B: B♭ E♭ A♭ D♭ G♭ C♭ F♭. (E♯=F, B♯=C, C♭=B, F♭=E i tonhöjd.) */
 const KEYSIGS = {
   C:  {label:"C-dur",  alter:{}},
   G:  {label:"G-dur",  alter:{F:1}},
   D:  {label:"D-dur",  alter:{F:1,C:1}},
+  A:  {label:"A-dur",  alter:{F:1,C:1,G:1}},
+  E:  {label:"E-dur",  alter:{F:1,C:1,G:1,D:1}},
+  B:  {label:"B-dur",  alter:{F:1,C:1,G:1,D:1,A:1}},
+  Fs: {label:"F♯-dur", alter:{F:1,C:1,G:1,D:1,A:1,E:1}},
+  Cs: {label:"C♯-dur", alter:{F:1,C:1,G:1,D:1,A:1,E:1,B:1}},
   F:  {label:"F-dur",  alter:{B:-1}},
-  Bb: {label:"B♭-dur", alter:{B:-1,E:-1}}
+  Bb: {label:"B♭-dur", alter:{B:-1,E:-1}},
+  Eb: {label:"E♭-dur", alter:{B:-1,E:-1,A:-1}},
+  Ab: {label:"A♭-dur", alter:{B:-1,E:-1,A:-1,D:-1}},
+  Db: {label:"D♭-dur", alter:{B:-1,E:-1,A:-1,D:-1,G:-1}},
+  Gb: {label:"G♭-dur", alter:{B:-1,E:-1,A:-1,D:-1,G:-1,C:-1}},
+  Cb: {label:"C♭-dur", alter:{B:-1,E:-1,A:-1,D:-1,G:-1,C:-1,F:-1}}
 };
 const SHARP_ORDER = ["F","C","G","D","A","E","B"];
 const FLAT_ORDER  = ["B","E","A","D","G","C","F"];
@@ -257,26 +285,30 @@ function midiOf(step, acc, key){
 }
 function noteName(step, acc, key){
   const a = alterFor(step, acc, key);
+  /* Återställning mot tonartens förtecken visas som ♮, t.ex. F♮ i G-dur. */
+  if (acc === 0 && KEYSIGS[key].alter[stepLetter(step)]) return stepLetter(step) + "♮";
   return stepLetter(step) + (a === 1 ? "♯" : a === -1 ? "♭" : "");
 }
 /* Staff position p: 0 = bottom line, 8 = top line, odd = mellanrum. */
 function staffPos(step, clef){ return step - CLEF_BOTTOM_STEP[clef]; }
 function stepAtPos(p, clef){ return CLEF_BOTTOM_STEP[clef] + p; }
-/* Key signature symbol positions: fifths (+4 steps) for sharps, fourths (+3) for
-   flats, wrapped by octave into the staff (p 0..8). Start: F# / Bb. */
+/* Key signature symbol positions (p: 0 = bottom line, 8 = top line) in
+   standard engraving placement for all seven sharps/flats. Note the
+   exceptions a simple wrap would miss: bass A# in first space (p=1),
+   bass Gb on bottom line (p=0), bass Fb below the staff (p=-1),
+   treble Fb in first space (p=1). */
+const KEYSIG_POS = {
+  G: {sharp:[8,5,2,6,3,7,4],  flat:[4,7,3,6,2,5,1]},
+  F: {sharp:[6,3,7,4,1,5,2],  flat:[2,5,1,4,0,3,-1]}
+};
 function keySigPositions(clef, key){
   const alter = KEYSIGS[key].alter;
   const letters = Object.keys(alter);
   if (!letters.length) return [];
   const isSharp = alter[letters[0]] === 1;
   const order = (isSharp ? SHARP_ORDER : FLAT_ORDER).filter(l => l in alter);
-  /* first symbol: treble F#5 p=8 / Bb4 p=4; bass F#3 p=6 / Bb2 p=2 */
-  let p = clef === "G" ? (isSharp ? 8 : 4) : (isSharp ? 6 : 2);
-  const jump = isSharp ? 4 : 3;
-  return order.map((letter, i) => {
-    if (i > 0){ p += jump; while (p > 8) p -= 7; while (p < 0) p += 7; }
-    return {letter:letter, alter:alter[letter], p:p};
-  });
+  const positions = KEYSIG_POS[clef][isSharp ? "sharp" : "flat"];
+  return order.map((letter, i) => ({letter:letter, alter:alter[letter], p:positions[i]}));
 }
 function barBeats(items){
   return items.reduce((s, it) => s + VALUES[it.value].beats, 0);
@@ -351,9 +383,12 @@ function buildMidi(bars, clefMode, key, capacity, tempo, title){
   }
   const usPerBeat = Math.round(60000000 / tempo);
   const nameBytes = Array.from(new TextEncoder().encode(title || "Min melodi"));
+  /* Tonart i MIDI: sf = antal kors (+) eller b (−), mi = 0 (dur). */
+  const sf = Object.values(KEYSIGS[key].alter).reduce((s, a) => s + a, 0);
   let meta = [].concat(vlq(0), [0xFF, 0x03, nameBytes.length], nameBytes,
     vlq(0), [0xFF, 0x51, 0x03, (usPerBeat >> 16) & 255, (usPerBeat >> 8) & 255, usPerBeat & 255],
     vlq(0), [0xFF, 0x58, 0x04, capacity, 2, 24, 8],
+    vlq(0), [0xFF, 0x59, 0x02, sf & 255, 0],
     vlq(0), [0xFF, 0x2F, 0x00]);
   const tracks = [meta].concat(staves.map((staff, si) => {
     const evs = buildEvents(bars, staff, key, capacity);
