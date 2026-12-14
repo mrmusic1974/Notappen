@@ -12,8 +12,9 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
 - **Tonarter:** C-, G-, D-, F- och B♭-dur med riktiga förtecken som påverkar ljudet
   (internationell notation B♭ och B)
 - **Taktarter:** 2/4, 3/4 och 4/4
-- **Notvärden:** helnot, punkterad halvnot, halvnot, punkterad fjärdedel, fjärdedel,
-  punkterad åttondel, åttondel och sextondel – plus pauser i alla värden
+- **Notvärden** i egen rad (helnot, halvnot, fjärdedel, åttondel, sextondel) och
+  **punkterade** för sig i raden under (punkterad halvnot, fjärdedel och åttondel)
+  – plus pauser i alla värden via Paus-knappen
 - **Förtecken** per not: kors ♯, b ♭ och återställning ♮
 - **Taktmatte** under varje takt (t.ex. 3/4 pulsslag) med färg: grön = full takt
 - **Uppspelning** med pianoljud, tempo, loop och metronom; aktuell not markeras

@@ -42,6 +42,11 @@ select:focus,input[type=text]:focus{outline:none;border-color:var(--accent)}
 .valBtn svg{display:block}
 .valBtn small{font-size:12px;font-weight:700;color:var(--muted)}
 .valBtn.on small{color:#fff}
+#valueRow .lbl,#dottedRow .lbl{min-width:96px}
+#valueRow .valBtn{min-width:88px;padding:8px 14px 6px;border-radius:16px}
+#valueRow .valBtn small{font-size:13px}
+#dottedRow .valBtn{min-width:82px;background:#fbfbfe}
+#dottedRow .valBtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
 #titleRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #melodyTitle{flex:1;min-width:220px;font-size:18px;text-align:center;border-radius:14px;padding:10px}
 #stageWrap{overflow-x:auto}
@@ -98,10 +103,14 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
         <button type="button" class="timeBtn" data-time="3">3/4</button>
         <button type="button" class="timeBtn" data-time="4">4/4</button>
       </div>
-      <div class="trow" id="valueRow">
-        <span class="lbl">Notvärde</span>
-        <!-- value buttons injected by JS -->
+      <div class="trow" id="valueRow" aria-label="Notvärden">
+        <span class="lbl">Notvärden</span>
+        <!-- plain value buttons injected by JS -->
         <button type="button" id="restToggle">𝄽 Paus i stället</button>
+      </div>
+      <div class="trow" id="dottedRow" aria-label="Punkterade notvärden">
+        <span class="lbl">Punkterade</span>
+        <!-- dotted value buttons injected by JS -->
       </div>
       <div class="trow">
         <span class="lbl">Förtecken</span>
@@ -169,7 +178,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.1 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B</footer>
+<footer>Notappen v1.2 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B</footer>
 
 <script>
 "use strict";
@@ -189,7 +198,9 @@ const VALUES = {
   attonde: {name:"Åttondel",        beats:0.5, filled:true,  stem:true,  flag:true,  dot:false},
   sextonde:{name:"Sextondel",       beats:0.25,filled:true,  stem:true,  flag:true,  dot:false, flag2:true}
 };
-const VALUE_ORDER = ["hel","halvP","halv","fjardeP","fjarde","attondeP","attonde","sextonde"];
+const PLAIN_VALUE_ORDER = ["hel","halv","fjarde","attonde","sextonde"];
+const DOTTED_VALUE_ORDER = ["halvP","fjardeP","attondeP"];
+const VALUE_ORDER = PLAIN_VALUE_ORDER.concat(DOTTED_VALUE_ORDER);
 const REST_NAMES = {hel:"Helnotspaus",halvP:"Punkterad halvnotspaus",halv:"Halvnotspaus",
   fjardeP:"Punkterad fjärdedelspaus",fjarde:"Fjärdedelspaus",
   attondeP:"Punkterad åttondelspaus",attonde:"Åttondelspaus",sextonde:"Sextondelspaus"};
@@ -908,21 +919,28 @@ $("tempo").addEventListener("input", evt => {
 });
 
 /* ---- Toolbar wiring ---- */
-const valueRow = $("valueRow");
-VALUE_ORDER.forEach(v => {
+/* Vanliga värden (mest använda) i egen rad, punkterade för sig under.
+   Paus-knappen växlar ikonerna i båda raderna till pauser. */
+function addValueButton(v, row, before){
   const b = document.createElement("button");
   b.type = "button"; b.className = "valBtn"; b.dataset.value = v;
-  b.innerHTML = '<span class="vIcon"></span><small>' + VALUES[v].name.replace("Punkterad ", "Punkt. ") +
+  const shortName = VALUES[v].name.replace("Punkterad ", "");
+  b.innerHTML = '<span class="vIcon"></span><small>' +
+                shortName.charAt(0).toUpperCase() + shortName.slice(1) +
                 " · " + fmtBeats(VALUES[v].beats) + "</small>";
   b.title = VALUES[v].name + " – " + fmtBeats(VALUES[v].beats) + " pulsslag";
+  b.setAttribute("aria-label", b.title);
   b.addEventListener("click", () => { selValue = v; refreshValueIcons(); render(); });
-  valueRow.insertBefore(b, $("restToggle"));
-});
+  if (before) row.insertBefore(b, before); else row.appendChild(b);
+}
+PLAIN_VALUE_ORDER.forEach(v => addValueButton(v, $("valueRow"), $("restToggle")));
+DOTTED_VALUE_ORDER.forEach(v => addValueButton(v, $("dottedRow"), null));
 function refreshValueIcons(){
   document.querySelectorAll(".valBtn").forEach(b => {
     b.querySelector(".vIcon").innerHTML = miniIconSVG(b.dataset.value, isRest);
     b.title = (isRest ? REST_NAMES[b.dataset.value] : VALUES[b.dataset.value].name) +
               " – " + fmtBeats(VALUES[b.dataset.value].beats) + " pulsslag";
+    b.setAttribute("aria-label", b.title);
   });
 }
 $("restToggle").addEventListener("click", () => {
