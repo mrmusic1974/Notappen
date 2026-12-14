@@ -47,6 +47,18 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
    (noter, klav, tonart, taktart, tempo, titel) för att fortsätta på en annan dator.
 3. **🎧 Ladda ner MIDI** för Soundtrap/DAW, och **🖨️ Skriv ut** för papper/PDF.
 
+## Importera MIDI
+
+**📥 Importera MIDI** läser Standard MIDI Files (format 0 och 1) direkt i
+webbläsaren – till exempel en melodi exporterad från Soundtrap. Tempo,
+taktart (2/4, 3/4, 4/4) och tonart läses ur filen. Har filen flera spår
+med noter väljer eleven vilket som är melodin; i pianoläge går det också
+att importera två spår samtidigt till G- och F-klav. Noterna kvantiseras
+till sextondelsrutnätet (punkterade värden behålls), ackord förenklas till
+högsta tonen, pauser fyller luckorna och långa noter över taktstreck
+delas upp per takt eftersom appen inte har bågar. Efter importen visas en
+sammanfattning av vad som förenklades. Max 64 takter importeras.
+
 ## Teknik
 
 En enda statisk `index.html`, ingen byggprocess. Ljud via Web Audio:
@@ -54,7 +66,7 @@ riktiga pianosamplingar i `samples.js` (21 MP3-samplingar base64-kodade,
 C2–C7 var tredje halvton, totalt ca 1,8 MB, laddas vid första
 uppspelningen) med en
 synth som reserv om samplingarna inte kan laddas. Tonhöjder, förtecken,
-taktmatte, MIDI-export, spara/öppna-rundresa, notavstånd och
+taktmatte, MIDI-export och -import (inklusive rundresa export→import), spara/öppna-rundresa, notavstånd och
 samplingval är verifierade med automatiska kontroller.
 
 ## Pianoljud – licens

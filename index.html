@@ -94,6 +94,17 @@ input[type=range]{accent-color:var(--accent);width:140px}
 .help b{color:var(--ink)}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
 #printTitle{display:none}
+#midiDialog{position:fixed;inset:0;background:rgba(30,36,51,.45);display:flex;
+  align-items:center;justify-content:center;z-index:50;padding:16px}
+#midiDialog[hidden]{display:none}
+#midiDialog .box{background:#fff;border-radius:18px;box-shadow:var(--shadow);
+  max-width:520px;width:100%;padding:22px;max-height:86vh;overflow:auto}
+#midiDialog h2{margin:0 0 8px;font-size:22px}
+#midiDialog p{color:var(--muted);line-height:1.55;margin:0 0 14px}
+#midiTrackList{display:flex;flex-direction:column;gap:8px}
+#midiTrackList button{text-align:left;border-radius:14px;padding:12px 16px;line-height:1.45}
+#midiTrackList button small{display:block;color:var(--muted);font-weight:600}
+#midiCancel{margin-top:14px}
 @media print{
   body{background:#fff} header,.toolbar,#msg,#selBar,.help,footer,#pianoBar,#pianoPanel{display:none!important}
   main{padding:0} .card{box-shadow:none;border:none;padding:0}
@@ -187,6 +198,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
         <button type="button" id="saveFileBtn">💾 Spara fil</button>
         <button type="button" id="openFileBtn">📂 Öppna fil</button>
         <input type="file" id="fileInput" accept=".json,application/json" class="hidden" style="display:none">
+        <button type="button" id="midiImportBtn">📥 Importera MIDI</button>
+        <input type="file" id="midiFileInput" accept=".mid,.midi,audio/midi,audio/x-midi" style="display:none">
         <button type="button" id="midiBtn">🎧 Ladda ner MIDI</button>
         <button type="button" id="printBtn">🖨️ Skriv ut / PDF</button>
       </div>
@@ -216,6 +229,16 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       <button type="button" id="closeSelBtn">✖ Stäng</button>
     </div>
 
+    <div id="midiDialog" hidden role="dialog" aria-modal="true" aria-labelledby="midiDialogTitle">
+      <div class="box">
+        <h2 id="midiDialogTitle">📥 Vilket spår är melodin?</h2>
+        <p>MIDI-filen har flera spår med noter. Välj det spår som ska bli
+           noter i Notappen. Ackord förenklas till högsta tonen.</p>
+        <div id="midiTrackList"></div>
+        <button type="button" id="midiCancel">Avbryt</button>
+      </div>
+    </div>
+
     <div class="help">
       <b>Så här gör du:</b> Välj notvärde, klicka sedan i notsystemet där noten ska stå –
       på en linje eller i ett mellanrum. Under varje takt står taktmatten, till exempel
@@ -237,10 +260,14 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       <b>📂 Öppna fil</b> på en annan dator och fortsätta skriva.
       3) <b>🎧 Ladda ner MIDI</b> ger en ljudfil för till exempel Soundtrap, och
       <b>🖨️ Skriv ut</b> ger noter på papper eller PDF.
+      Det går också andra vägen: <b>📥 Importera MIDI</b> läser en MIDI-fil
+      (till exempel från Soundtrap) och gör noter av den. Har filen flera
+      spår väljer du vilket som är melodin; ackord förenklas till högsta
+      tonen och långa noter över taktstreck delas upp per takt.
     </div>
   </div>
 </main>
-<footer>Notappen v1.7 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
+<footer>Notappen v1.8 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
 Pianoljud: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
 av Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>,
 MP3 via <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a></footer>
@@ -532,6 +559,397 @@ function activeMidisAtBeat(events, beat){
       out.push(e.midi);
   });
   return out.sort((a, b) => a - b);
+}
+/* ---- MIDI-import (Standard MIDI File format 0 och 1, ren JS) ----
+   Läser header, spår, delta-tider (VLQ), running status, note on/off,
+   tempo, taktart och tonart. Noterna kvantiseras till sextondelsrutnät
+   (med punkterade värden, så punkterad sextondel = 3/32-delar överlever),
+   ackord förenklas till högsta tonen och noter över taktstreck delas
+   upp i separata noter per takt (appen har inga bågar). ---- */
+const KEY_BY_SF = {"0":"C","1":"G","2":"D","3":"A","4":"E","5":"B","6":"Fs","7":"Cs",
+  "-1":"F","-2":"Bb","-3":"Eb","-4":"Ab","-5":"Db","-6":"Gb","-7":"Cb"};
+function readVlq(bytes, pos, end){
+  let value = 0, count = 0;
+  while (pos < end && count < 4){
+    const b = bytes[pos++]; count++;
+    value = (value << 7) | (b & 0x7F);
+    if (!(b & 0x80)) return {value:value, pos:pos};
+  }
+  throw new Error("Felaktig delta-tid i MIDI-filen");
+}
+function decodeMidiText(data){
+  try{ return new TextDecoder("utf-8").decode(data).replace(/\0.*$/, "").trim(); }
+  catch(e){
+    return Array.from(data).map(b => String.fromCharCode(b)).join("")
+      .replace(/\0.*$/, "").trim();
+  }
+}
+function parseMidi(bytes){
+  if (!bytes || bytes.length < 14) throw new Error("Filen är för liten för att vara MIDI");
+  const u16 = p => (bytes[p] << 8) | bytes[p + 1];
+  const u32 = p => ((bytes[p] << 24) | (bytes[p + 1] << 16) |
+                    (bytes[p + 2] << 8) | bytes[p + 3]) >>> 0;
+  const tag = p => String.fromCharCode(bytes[p], bytes[p+1], bytes[p+2], bytes[p+3]);
+  if (tag(0) !== "MThd") throw new Error("Det här är ingen MIDI-fil (saknar MThd)");
+  const headerLen = u32(4);
+  if (headerLen < 6 || 8 + headerLen > bytes.length)
+    throw new Error("Felaktig MIDI-header");
+  const format = u16(8), nTracks = u16(10), division = u16(12);
+  if (format !== 0 && format !== 1)
+    throw new Error("MIDI-format " + format + " stöds inte (bara format 0 och 1)");
+  if (division & 0x8000)
+    throw new Error("MIDI med SMPTE-tid stöds inte");
+  if (!division) throw new Error("Felaktig tidsupplösning i MIDI-filen");
+  const tracks = [], metas = [];
+  let pos = 8 + headerLen;
+  while (pos + 8 <= bytes.length){
+    const chunkTag = tag(pos), chunkLen = u32(pos + 4);
+    const dataStart = pos + 8, dataEnd = Math.min(bytes.length, dataStart + chunkLen);
+    if (chunkTag === "MTrk"){
+      tracks.push(parseMidiTrack(bytes, dataStart, dataEnd, tracks.length, metas));
+    }
+    pos = dataStart + chunkLen;
+    if (chunkLen < 0) break;
+  }
+  if (!tracks.length) throw new Error("MIDI-filen innehåller inga spår");
+  /* Tempo/taktart/tonart: första förekomsten i tid vinner; senare
+     ändringar räknas så importen kan berätta att de ignorerades. */
+  const firstMeta = type => metas.filter(m => m.type === type)
+    .sort((a, b) => a.tick - b.tick || a.track - b.track)[0] || null;
+  const tempoMeta = firstMeta("tempo"), timeMeta = firstMeta("time"), keyMeta = firstMeta("key");
+  return {
+    format:format, ppq:division, declaredTracks:nTracks, tracks:tracks,
+    title:(firstMeta("name") || {}).value || "",
+    tempoBpm:tempoMeta ? 60000000 / tempoMeta.value : null,
+    tempoChanges:metas.filter(m => m.type === "tempo").length,
+    timeSig:timeMeta ? timeMeta.value : null,
+    keySf:keyMeta ? keyMeta.value.sf : null,
+    keyMinor:keyMeta ? !!keyMeta.value.mi : false
+  };
+}
+function parseMidiTrack(bytes, start, end, trackIndex, metas){
+  const notes = [], open = new Map();
+  let pos = start, tick = 0, running = null, name = "";
+  const key2 = (ch, midi) => ch * 128 + midi;
+  function closeNote(ch, midi, atTick){
+    const queue = open.get(key2(ch, midi));
+    if (queue && queue.length){
+      const s = queue.shift();
+      notes.push({startTick:s, endTick:Math.max(atTick, s + 1),
+                  midi:midi, channel:ch});
+    }
+  }
+  while (pos < end){
+    const delta = readVlq(bytes, pos, end);
+    tick += delta.value; pos = delta.pos;
+    if (pos >= end) break;
+    let status = bytes[pos];
+    if (status < 0x80){
+      if (running === null) throw new Error("Running status utan föregående händelse");
+      status = running;
+    } else {
+      pos++;
+      running = status < 0xF0 ? status : null;
+    }
+    if (status === 0xFF){ /* meta */
+      if (pos >= end) break;
+      const type = bytes[pos++];
+      const len = readVlq(bytes, pos, end); pos = len.pos;
+      const data = bytes.slice(pos, Math.min(end, pos + len.value));
+      pos += len.value;
+      if (type === 0x03 || type === 0x04){
+        const text = decodeMidiText(data);
+        if (text && !name) name = text;
+        if (type === 0x03 && text)
+          metas.push({type:"name", tick:tick, track:trackIndex, value:text});
+      } else if (type === 0x51 && data.length >= 3){
+        const us = (data[0] << 16) | (data[1] << 8) | data[2];
+        if (us > 0) metas.push({type:"tempo", tick:tick, track:trackIndex, value:us});
+      } else if (type === 0x58 && data.length >= 2){
+        metas.push({type:"time", tick:tick, track:trackIndex,
+                    value:{num:data[0], den:Math.pow(2, data[1])}});
+      } else if (type === 0x59 && data.length >= 2){
+        metas.push({type:"key", tick:tick, track:trackIndex,
+                    value:{sf:data[0] > 127 ? data[0] - 256 : data[0], mi:data[1]}});
+      }
+      if (type === 0x2F) break;
+    } else if (status === 0xF0 || status === 0xF7){ /* sysex: hoppa över */
+      const len = readVlq(bytes, pos, end); pos = len.pos + len.value;
+    } else if (status >= 0x80 && status < 0xF0){
+      const kind = status & 0xF0, channel = status & 0x0F;
+      const nData = (kind === 0xC0 || kind === 0xD0) ? 1 : 2;
+      const d1 = bytes[pos], d2 = nData > 1 ? bytes[pos + 1] : 0;
+      pos += nData;
+      if (d1 === undefined || d1 > 127 || (nData > 1 && (d2 === undefined || d2 > 127)))
+        throw new Error("Felaktig händelse i MIDI-spåret");
+      if (kind === 0x90 && d2 > 0){
+        const k = key2(channel, d1);
+        if (!open.has(k)) open.set(k, []);
+        open.get(k).push(tick);
+      } else if (kind === 0x80 || (kind === 0x90 && d2 === 0)){
+        closeNote(channel, d1, tick);
+      }
+    } else {
+      throw new Error("Okänd händelse i MIDI-filen");
+    }
+  }
+  open.forEach((queue, k) => {
+    const channel = Math.floor(k / 128), midi = k % 128;
+    while (queue.length){
+      const s = queue.shift();
+      notes.push({startTick:s, endTick:Math.max(tick, s + 1),
+                  midi:midi, channel:channel});
+    }
+  });
+  notes.sort((a, b) => a.startTick - b.startTick || b.midi - a.midi);
+  const melodic = notes.filter(n => n.channel !== 9);
+  return {index:trackIndex, name:name, notes:notes,
+          noteCount:melodic.length, drumCount:notes.length - melodic.length,
+          endTick:tick};
+}
+/* Ackord/flerstämmighet → melodi: högsta klingande tonen vid varje
+   tidpunkt. Returnerar intervall + hur många noter som förenklades bort. */
+function melodyIntervals(notes){
+  const points = Array.from(new Set(
+    notes.flatMap(n => [n.startTick, n.endTick]))).sort((a, b) => a - b);
+  const kept = new Set(), intervals = [];
+  for (let i = 0; i + 1 < points.length; i++){
+    const t0 = points[i], t1 = points[i + 1];
+    let best = null;
+    notes.forEach((n, idx) => {
+      if (n.startTick <= t0 && n.endTick >= t1 &&
+          (!best || n.midi > best.note.midi)) best = {note:n, idx:idx};
+    });
+    if (!best) continue;
+    kept.add(best.idx);
+    const last = intervals[intervals.length - 1];
+    if (last && last.midi === best.note.midi && last.endTick === t0)
+      last.endTick = t1;
+    else intervals.push({startTick:t0, endTick:t1, midi:best.note.midi});
+  }
+  return {intervals:intervals, omitted:notes.length - kept.size};
+}
+const STAFF_STEP_RANGE = {G:[24, 44], F:[14, 30]};
+/* Stavning: diatonisk ton i tonarten först (acc=null), sedan naturlig
+   mot tonartens förtecken, sedan kors i kors-tonarter och b i b-tonarter. */
+function spellMidi(midi, key){
+  const alter = KEYSIGS[key].alter;
+  const sf = Object.values(alter).reduce((s, a) => s + a, 0);
+  let best = null;
+  for (let step = 7; step <= 56; step++){
+    const letter = stepLetter(step);
+    const natural = 12 * (stepOctave(step) + 1) + SEMI[letter];
+    const acc = midi - natural;
+    if (acc < -1 || acc > 1) continue;
+    const keyAlter = alter[letter] || 0;
+    let score;
+    if (acc === keyAlter) score = 0;                    /* i tonarten */
+    else if (acc === 0) score = 1;                      /* återställning */
+    else if (sf > 0 && acc === 1) score = 2;            /* kors i kors-tonart */
+    else if (sf < 0 && acc === -1) score = 2;           /* b i b-tonart */
+    else if (sf === 0 && acc === 1) score = 2;          /* C-dur: kors */
+    else score = 3;
+    if (letter === "E" && acc === 1 && keyAlter !== 1) score += 2;  /* undvik E♯ */
+    if (letter === "B" && acc === 1 && keyAlter !== 1) score += 2;  /* undvik B♯ */
+    if (letter === "F" && acc === -1 && keyAlter !== -1) score += 2;/* undvik F♭ */
+    if (letter === "C" && acc === -1 && keyAlter !== -1) score += 2;/* undvik C♭ */
+    if (!best || score < best.score)
+      best = {step:step, acc:acc === keyAlter ? null : acc, score:score};
+  }
+  return best;
+}
+/* Dela en längd (i 32-delar) i notvärden, så få som möjligt. */
+const UNIT_VALUES = [[48,"helP"],[32,"hel"],[24,"halvP"],[16,"halv"],[12,"fjardeP"],
+  [8,"fjarde"],[6,"attondeP"],[4,"attonde"],[3,"sextondeP"],[2,"sextonde"]];
+function decomposeUnits(units){
+  const memo = {0:[]};
+  function solve(n){
+    if (n in memo) return memo[n];
+    let best = null;
+    UNIT_VALUES.forEach(pair => {
+      if (pair[0] <= n){
+        const rest = solve(n - pair[0]);
+        if (rest && (!best || rest.length + 1 < best.length))
+          best = [pair[1]].concat(rest);
+      }
+    });
+    memo[n] = best;
+    return best;
+  }
+  return solve(units) || [];
+}
+/* Ett spårs noter → takter för ett notsystem. Enhet = 32-del (8 per
+   pulsslag) så punkterad sextondel (3 enheter) överlever kvantiseringen. */
+function convertTrackToStaff(notes, ppq, staff, key, capacity){
+  const stats = {notes:0, rests:0, omitted:0, clamped:0, split:0,
+                 octaveShift:0, truncated:0, drums:0, barsNeeded:0};
+  const melodic = notes.filter(n => n.channel !== 9);
+  stats.drums = notes.length - melodic.length;
+  const melody = melodyIntervals(melodic);
+  stats.omitted = melody.omitted;
+  let intervals = melody.intervals.map(iv => ({
+    start:Math.round(iv.startTick / ppq * 8),
+    end:Math.round(iv.endTick / ppq * 8),
+    midi:iv.midi
+  })).filter(iv => iv.end > iv.start || (iv.end = iv.start + 2, true));
+  /* Slå ihop intilliggande samma ton efter kvantisering. */
+  intervals.sort((a, b) => a.start - b.start);
+  const merged = [];
+  intervals.forEach(iv => {
+    const last = merged[merged.length - 1];
+    if (last && last.midi === iv.midi && iv.start <= last.end)
+      last.end = Math.max(last.end, iv.end);
+    else if (last && iv.start < last.end){
+      iv.start = last.end;
+      if (iv.end > iv.start) merged.push(iv);
+    } else merged.push(iv);
+  });
+  intervals = merged;
+  if (!intervals.length) return {staffBars:[], stats:stats};
+  /* Oktavförskjut hela spåret så det passar notsystemet så bra som möjligt. */
+  const range = STAFF_STEP_RANGE[staff];
+  const loMidi = midiOf(range[0], null, key), hiMidi = midiOf(range[1], null, key);
+  let bestShift = 0, bestFit = -1;
+  [-24, -12, 0, 12, 24].forEach(shift => {
+    const fit = intervals.filter(iv =>
+      iv.midi + shift >= loMidi && iv.midi + shift <= hiMidi).length;
+    if (fit > bestFit || (fit === bestFit && Math.abs(shift) < Math.abs(bestShift))){
+      bestFit = fit; bestShift = shift;
+    }
+  });
+  stats.octaveShift = bestShift;
+  if (bestShift) intervals.forEach(iv => { iv.midi += bestShift; });
+  const capUnits = capacity * 8;
+  const maxEnd = Math.max.apply(null, intervals.map(iv => iv.end));
+  stats.barsNeeded = Math.max(1, Math.ceil(maxEnd / capUnits));
+  const nBars = Math.min(stats.barsNeeded, MAX_BARS);
+  if (stats.barsNeeded > MAX_BARS)
+    stats.truncated = intervals.filter(iv => iv.end > MAX_BARS * capUnits).length;
+  const staffBars = [];
+  for (let bar = 0; bar < nBars; bar++){
+    const barStart = bar * capUnits, barEnd = barStart + capUnits;
+    const segments = [];
+    let cursor = 0;
+    intervals.forEach(iv => {
+      const s = Math.max(iv.start, barStart), e = Math.min(iv.end, barEnd);
+      if (e <= s) return;
+      const relS = s - barStart, relE = e - barStart;
+      if (relS > cursor)
+        segments.push({type:"rest", start:cursor, dur:relS - cursor});
+      const start = Math.max(relS, cursor);
+      if (relE > start){
+        segments.push({type:"note", midi:iv.midi, start:start, dur:relE - start});
+        if (iv.start < barStart) stats.split++; /* fortsättning över taktstreck */
+        cursor = relE;
+      }
+    });
+    if (cursor < capUnits)
+      segments.push({type:"rest", start:cursor, dur:capUnits - cursor});
+    /* Segment på 1 enhet (32-del) går inte att skriva – slå ihop med
+       grannen och räkna det som en förenkling. */
+    for (let i = segments.length - 1; i >= 0; i--){
+      if (segments[i].dur !== 1) continue;
+      stats.omitted++;
+      if (i > 0){ segments[i - 1].dur += 1; segments.splice(i, 1); }
+      else if (segments.length > 1){
+        segments[1].start -= 1; segments[1].dur += 1; segments.splice(0, 1);
+      }
+    }
+    const items = [];
+    segments.forEach(seg => {
+      const values = decomposeUnits(seg.dur);
+      if (seg.type === "note" && values.length > 1) stats.split += values.length - 1;
+      values.forEach(value => {
+        if (seg.type === "rest"){
+          items.push({type:"rest", value:value}); stats.rests++;
+        } else {
+          const spelled = spellMidi(seg.midi, key);
+          let step = spelled.step, acc = spelled.acc;
+          if (step < range[0] || step > range[1]){
+            step = Math.max(range[0], Math.min(range[1], step));
+            acc = null; stats.clamped++;
+          }
+          items.push({type:"note", step:step, acc:acc, value:value});
+          stats.notes++;
+        }
+      });
+    });
+    staffBars.push(items);
+  }
+  return {staffBars:staffBars, stats:stats};
+}
+/* Hela importen: valda spår + nuvarande läge → nytt tillstånd.
+   selection: {tracks:[trackIndex,...]} – ett spår, eller två i pianoläge. */
+function importMidiToState(parsed, selection, current, fileTitle){
+  const key = parsed.keySf !== null && KEY_BY_SF[String(parsed.keySf)]
+    ? KEY_BY_SF[String(parsed.keySf)] : current.key;
+  let capacity = current.capacity, timeWarning = "";
+  if (parsed.timeSig){
+    const beats = parsed.timeSig.num * 4 / parsed.timeSig.den;
+    if ([2, 3, 4].includes(beats)) capacity = beats;
+    else timeWarning = "Taktarten " + parsed.timeSig.num + "/" + parsed.timeSig.den +
+      " finns inte i Notappen, så melodin lades i " + capacity + "/4.";
+  }
+  let tempo = current.tempo, tempoClamped = false;
+  if (parsed.tempoBpm){
+    tempo = Math.round(parsed.tempoBpm);
+    if (tempo < 40 || tempo > 180){ tempoClamped = true; }
+    tempo = Math.min(180, Math.max(40, tempo));
+  }
+  const chosen = selection.tracks.map(i => parsed.tracks[i]);
+  const perStaff = {G:null, F:null};
+  const allStats = [];
+  if (current.clefMode === "GF" && chosen.length >= 2){
+    const median = tr => {
+      const ms = tr.notes.filter(n => n.channel !== 9).map(n => n.midi)
+        .sort((a, b) => a - b);
+      return ms.length ? ms[Math.floor(ms.length / 2)] : 60;
+    };
+    const sorted = chosen.slice().sort((a, b) => median(b) - median(a));
+    perStaff.G = convertTrackToStaff(sorted[0].notes, parsed.ppq, "G", key, capacity);
+    perStaff.F = convertTrackToStaff(sorted[1].notes, parsed.ppq, "F", key, capacity);
+    allStats.push(perStaff.G.stats, perStaff.F.stats);
+  } else if (current.clefMode === "GF"){
+    const notes = chosen[0].notes;
+    perStaff.G = convertTrackToStaff(
+      notes.filter(n => n.midi >= 60 || n.channel === 9), parsed.ppq, "G", key, capacity);
+    perStaff.F = convertTrackToStaff(
+      notes.filter(n => n.midi < 60), parsed.ppq, "F", key, capacity);
+    allStats.push(perStaff.G.stats, perStaff.F.stats);
+  } else {
+    const staff = current.clefMode;
+    perStaff[staff] = convertTrackToStaff(chosen[0].notes, parsed.ppq, staff, key, capacity);
+    allStats.push(perStaff[staff].stats);
+  }
+  const barsNeeded = Math.max.apply(null,
+    allStats.map(s => s.barsNeeded).concat([1]));
+  const nBars = Math.min(MAX_BARS,
+    Math.max(BARS_PER_ROW, Math.ceil(barsNeeded / BARS_PER_ROW) * BARS_PER_ROW));
+  const bars = [];
+  for (let i = 0; i < nBars; i++){
+    bars.push({
+      G:perStaff.G && perStaff.G.staffBars[i] ? perStaff.G.staffBars[i] : [],
+      F:perStaff.F && perStaff.F.staffBars[i] ? perStaff.F.staffBars[i] : []
+    });
+  }
+  const sum = field => allStats.reduce((s, x) => s + (x[field] || 0), 0);
+  const trackTitle = chosen.map(t => t.name).filter(Boolean)[0] || "";
+  const title = (parsed.title && parsed.title !== "Min melodi" ? parsed.title
+    : trackTitle || fileTitle || current.title || "").slice(0, 60);
+  return {
+    state:{title:title, clefMode:current.clefMode, key:key, capacity:capacity,
+           tempo:tempo, showNames:current.showNames, bars:bars},
+    summary:{
+      bars:nBars, barsNeeded:barsNeeded, notes:sum("notes"), rests:sum("rests"),
+      omitted:sum("omitted"), clamped:sum("clamped"), split:sum("split"),
+      truncated:sum("truncated"), drums:sum("drums"),
+      octaveShift:allStats.map(s => s.octaveShift).filter(Boolean),
+      key:key, keyFromFile:parsed.keySf !== null, keyMinor:parsed.keyMinor,
+      capacity:capacity, timeWarning:timeWarning,
+      tempo:tempo, tempoFromFile:!!parsed.tempoBpm, tempoClamped:tempoClamped,
+      tempoChanges:parsed.tempoChanges
+    }
+  };
 }
 /*LOGIC-END*/
 /* ================= App ================= */
@@ -1455,6 +1873,118 @@ $("midiBtn").addEventListener("click", () => {
                           state.capacity, state.tempo, state.title || "Min melodi");
   download(new Blob([bytes], {type:"audio/midi"}), fileBase() + ".mid");
   setMsg("MIDI nedladdad 🎧 Importera den i Soundtrap eller ett annat musikprogram.", "good");
+});
+/* ---- MIDI-import ---- */
+let pendingMidi = null; /* {parsed, fileTitle} medan spårvalsdialogen är öppen */
+function midiTrackLabel(track){
+  const ms = track.notes.filter(n => n.channel !== 9).map(n => n.midi);
+  const range = ms.length
+    ? midiName(Math.min.apply(null, ms)) + "–" + midiName(Math.max.apply(null, ms))
+    : "";
+  return {
+    title:track.name || ("Spår " + (track.index + 1)),
+    detail:track.noteCount + " noter" + (range ? " · " + range : "") +
+      (track.drumCount ? " · " + track.drumCount + " trumslag hoppas över" : "")
+  };
+}
+function applyMidiImport(parsed, trackIndexes, fileTitle){
+  const result = importMidiToState(parsed, {tracks:trackIndexes}, state, fileTitle);
+  if (!result.summary.notes){
+    setMsg("Inga noter kunde importeras från det spåret 🤔", "bad");
+    return;
+  }
+  if (hasNotes() &&
+      !confirm("Importera MIDI och ersätta melodin som är öppen nu? " +
+               "(Du kan ångra efteråt, men spara gärna som fil först.)")) return;
+  stopPlayback();
+  pushUndo();
+  state = result.state;
+  selected = null;
+  saveLocal(); render();
+  const sm = result.summary;
+  const parts = ["Importerade " + sm.notes + " noter i " + sm.bars + " takter 📥",
+    KEYSIGS[sm.key].label + (sm.keyFromFile ? "" : " (tonart saknades i filen)") +
+      (sm.keyMinor ? " – filen var i moll, samma förtecken används" : ""),
+    sm.capacity + "/4",
+    sm.tempo + " BPM" + (sm.tempoFromFile ? "" : " (tempo saknades i filen)")];
+  if (sm.omitted) parts.push(sm.omitted + " ackordtoner/extra toner förenklades bort (högsta tonen behölls)");
+  if (sm.split) parts.push(sm.split + " långa noter delades upp vid taktstreck eller i kortare värden");
+  if (sm.octaveShift.length) parts.push("melodin flyttades " +
+    sm.octaveShift.map(x => (x > 0 ? "+" : "") + (x / 12) + " oktav").join("/") +
+    " för att passa notsystemet");
+  if (sm.clamped) parts.push(sm.clamped + " toner låg utanför notsystemet och flyttades till närmaste linje");
+  if (sm.drums) parts.push(sm.drums + " trumslag hoppades över");
+  if (sm.barsNeeded > MAX_BARS) parts.push("filen hade " + sm.barsNeeded +
+    " takter – bara de första " + MAX_BARS + " fick plats");
+  if (sm.tempoChanges > 1) parts.push("tempoväxlingar i filen ignorerades (första tempot används)");
+  if (sm.tempoClamped) parts.push("tempot justerades till Notappens område 40–180 BPM");
+  if (sm.timeWarning) parts.push(sm.timeWarning);
+  setMsg(parts.join(" · ") + ".", "good");
+}
+function chooseMidiTrack(parsed, fileTitle){
+  const noteTracks = parsed.tracks.filter(t => t.noteCount > 0);
+  if (!noteTracks.length){
+    setMsg("MIDI-filen innehåller inga meloditoner att importera 🤔", "bad");
+    return;
+  }
+  if (noteTracks.length === 1){
+    applyMidiImport(parsed, [noteTracks[0].index], fileTitle);
+    return;
+  }
+  pendingMidi = {parsed:parsed, fileTitle:fileTitle};
+  const list = $("midiTrackList");
+  list.innerHTML = "";
+  const addOption = (title, detail, indexes) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = "<b></b><small></small>";
+    b.querySelector("b").textContent = title;
+    b.querySelector("small").textContent = detail;
+    b.addEventListener("click", () => {
+      $("midiDialog").hidden = true;
+      const pending = pendingMidi; pendingMidi = null;
+      if (pending) applyMidiImport(pending.parsed, indexes, pending.fileTitle);
+    });
+    list.appendChild(b);
+  };
+  if (state.clefMode === "GF"){
+    const byCount = noteTracks.slice().sort((a, b) => b.noteCount - a.noteCount);
+    const two = byCount.slice(0, 2);
+    addOption("🎹 Två spår till piano (G-klav + F-klav)",
+      two.map(t => midiTrackLabel(t).title + " (" + t.noteCount + " noter)").join(" + ") +
+      " – högsta spåret hamnar i G-klav",
+      two.map(t => t.index));
+  }
+  noteTracks.forEach(track => {
+    const label = midiTrackLabel(track);
+    addOption(label.title, label.detail, [track.index]);
+  });
+  $("midiDialog").hidden = false;
+  const first = list.querySelector("button");
+  if (first) first.focus();
+}
+$("midiCancel").addEventListener("click", () => {
+  $("midiDialog").hidden = true;
+  pendingMidi = null;
+  setMsg("MIDI-importen avbröts.", "");
+});
+$("midiDialog").addEventListener("click", evt => {
+  if (evt.target === $("midiDialog")) $("midiCancel").click();
+});
+$("midiImportBtn").addEventListener("click", () => $("midiFileInput").click());
+$("midiFileInput").addEventListener("change", evt => {
+  const file = evt.target.files[0];
+  evt.target.value = "";
+  if (!file) return;
+  file.arrayBuffer().then(buffer => {
+    try{
+      const parsed = parseMidi(new Uint8Array(buffer));
+      const fileTitle = file.name.replace(/\.(mid|midi)$/i, "").replace(/[-_]+/g, " ");
+      chooseMidiTrack(parsed, fileTitle);
+    }catch(e){
+      setMsg("Den MIDI-filen gick inte att läsa: " + e.message + " 🤔", "bad");
+    }
+  }).catch(() => setMsg("Filen gick inte att läsa 🤔", "bad"));
 });
 $("printBtn").addEventListener("click", () => window.print());
 
