@@ -22,6 +22,13 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
 - **Taktmatte** under varje takt (t.ex. 3/4 pulsslag) med färg: grön = full takt
 - **Uppspelning** med riktigt pianoljud (samplingar, se nedan), tempo, loop och
   metronom; aktuell not markeras
+- **🎹 Se din melodi spelas på piano:** knapp under notraderna öppnar en
+  klaviatur (minst tre oktaver C3–C6, vidgas efter melodins omfång,
+  mitten-C markerad med prick, tonnamn på vita tangenter). Tangenterna
+  tänds i synk med uppspelningen – även båda systemen samtidigt i
+  pianoläge – och slocknar vid notslut. Klicka på en tangent för att
+  höra den; hovra över en not så tänds motsvarande tangent.
+  Klaviaturen döljs vid utskrift
 - **Redigering:** klicka på en not för att flytta den tonsteg upp/ner, byta förtecken
   eller ta bort; ångra
 - **Dynamiska rader:** plusknappen ➕ till höger om en rad lägger till en ny rad

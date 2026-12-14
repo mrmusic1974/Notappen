@@ -51,6 +51,36 @@ select:focus,input[type=text]:focus{outline:none;border-color:var(--accent)}
 #melodyTitle{flex:1;min-width:220px;font-size:18px;text-align:center;border-radius:14px;padding:10px}
 #stageWrap{overflow-x:auto}
 #stage svg{width:100%;height:auto;display:block;min-width:640px}
+/* Pianoklaviatur under notraderna */
+#pianoBar{text-align:center;margin-top:14px}
+#pianoToggle{font-size:17px;padding:11px 24px;border-color:var(--accent);color:var(--accent)}
+#pianoToggle.on{background:linear-gradient(90deg,var(--accent),var(--pink));border-color:transparent;color:#fff}
+#pianoPanel{margin-top:12px;background:linear-gradient(180deg,#2b2f3a,#1e2433);
+  border-radius:16px;padding:16px 14px 12px;box-shadow:inset 0 2px 10px rgba(0,0,0,.35)}
+#pianoPanel[hidden]{display:none}
+#pianoHint{color:#cfd3e6;text-align:center;font-weight:600;margin:0 0 10px;font-size:15px}
+#pianoScroll{overflow-x:auto;padding-bottom:4px}
+#pianoKeys{position:relative;height:190px;min-width:680px;margin:0 auto}
+.pKey{position:absolute;top:0;padding:0;margin:0;font:inherit;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.pKey.white{height:100%;background:linear-gradient(180deg,#fff 0%,#f4f4f8 82%,#dfe1ea 100%);
+  border:1px solid #b9bdcb;border-top:none;border-radius:0 0 7px 7px;z-index:1;
+  display:flex;align-items:flex-end;justify-content:center}
+.pKey.black{height:62%;background:linear-gradient(180deg,#3a3f4d 0%,#14161d 78%,#000 100%);
+  border:1px solid #000;border-top:none;border-radius:0 0 5px 5px;z-index:2;
+  transform:translateX(-50%);box-shadow:0 5px 7px rgba(0,0,0,.4)}
+.pKey .kName{font-size:12px;font-weight:700;color:#8a90a5;padding-bottom:7px;pointer-events:none}
+.pKey.middleC .kName{color:var(--accent);font-weight:900}
+.pKey.middleC::after{content:"";position:absolute;left:50%;bottom:30px;width:9px;height:9px;
+  margin-left:-4.5px;border-radius:50%;background:var(--accent);pointer-events:none}
+.pKey:hover{filter:brightness(.96)}
+.pKey.black:hover{filter:brightness(1.35)}
+.pKey.hover{background:linear-gradient(180deg,#e7e3ff,#cfc6ff)}
+.pKey.black.hover{background:linear-gradient(180deg,#6c5ce7,#4636b8)}
+.pKey.selected{box-shadow:inset 0 0 0 3px var(--pink)}
+.pKey.active{background:linear-gradient(180deg,var(--pink),var(--warm));color:#fff}
+.pKey.active .kName{color:#fff}
+.pKey.black.active{background:linear-gradient(180deg,var(--pink),#c93d78)}
 #msg{min-height:26px;text-align:center;font-weight:700;margin:10px 0 2px;color:var(--muted)}
 #msg.bad{color:var(--bad)} #msg.good{color:var(--good)}
 #selBar{display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
@@ -64,7 +94,7 @@ input[type=range]{accent-color:var(--accent);width:140px}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
 #printTitle{display:none}
 @media print{
-  body{background:#fff} header,.toolbar,#msg,#selBar,.help,footer{display:none!important}
+  body{background:#fff} header,.toolbar,#msg,#selBar,.help,footer,#pianoBar,#pianoPanel{display:none!important}
   main{padding:0} .card{box-shadow:none;border:none;padding:0}
   #printTitle{display:block;text-align:center;font-size:28px;margin:10px 0 4px}
   #stage svg{width:100%!important;min-width:0!important}
@@ -163,6 +193,16 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
 
     <h2 id="printTitle"></h2>
     <div id="stageWrap"><div id="stage"></div></div>
+
+    <div id="pianoBar">
+      <button type="button" id="pianoToggle" aria-expanded="false" aria-controls="pianoPanel">🎹 Se din melodi spelas på piano</button>
+    </div>
+    <div id="pianoPanel" hidden>
+      <p id="pianoHint">Tryck på ▶ Spela så tänds tangenterna när tonerna låter.
+        Du kan också klicka på en tangent för att höra den. Pricken är mitten-C.</p>
+      <div id="pianoScroll"><div id="pianoKeys" role="group" aria-label="Pianoklaviatur"></div></div>
+    </div>
+
     <div id="msg" role="status"></div>
 
     <div id="selBar">
@@ -184,6 +224,9 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       Minusknappen tar bort sista raden. Täta takter med många sextondelar
       blir automatiskt bredare – scrolla i sidled om det behövs.
       Toner utanför linjerna får <b>hjälpstreck</b>.
+      Med <b>🎹 Se din melodi spelas på piano</b> öppnas en klaviatur under
+      noterna – tangenterna tänds i takt med uppspelningen, och du kan klicka
+      på tangenterna för att hitta toner.
       <br><b>Spara på tre sätt:</b>
       1) Melodin <b>sparas automatiskt</b> i den här webbläsaren – öppna Notappen på samma
       Chromebook nästa lektion så ligger den kvar.
@@ -194,7 +237,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.5 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
+<footer>Notappen v1.6 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
 Pianoljud: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
 av Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>,
 MP3 via <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a></footer>
@@ -448,6 +491,45 @@ function nearestSample(midi, available){
   return best;
 }
 function sampleRate(midi, sampleMidi){ return Math.pow(2, (midi - sampleMidi) / 12); }
+/* ---- Pianoklaviatur: ren logik för tangenter och markering ----
+   Svarta tangenter = halvtonerna 1,3,6,8,10 (C♯ D♯ F♯ G♯ A♯).
+   Standardomfång C3–C6 (tre oktaver, mitten-C i mitten), vidgas med
+   hela oktaver om melodin går lägre/högre. */
+const BLACK_SEMIS = [1,3,6,8,10];
+const MIDI_NAMES = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+function isBlackKey(midi){ return BLACK_SEMIS.includes(((midi % 12) + 12) % 12); }
+function midiName(midi){
+  return MIDI_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+}
+function pianoRangeForNotes(midis){
+  let low = 48, high = 84; /* C3–C6 */
+  (midis || []).forEach(m => {
+    while (m < low && low > 24) low -= 12;
+    while (m > high && high < 108) high += 12;
+  });
+  return {low:Math.max(21, low), high:Math.min(108, high)};
+}
+function keyboardKeys(low, high){
+  const keys = [];
+  let whiteIndex = 0;
+  for (let midi = low; midi <= high; midi++){
+    const black = isBlackKey(midi);
+    keys.push({midi:midi, black:black, name:midiName(midi),
+               whiteIndex:black ? whiteIndex - 1 : whiteIndex});
+    if (!black) whiteIndex++;
+  }
+  return {keys:keys, whiteCount:whiteIndex};
+}
+/* Toner som låter vid en given pulsslagposition — samma händelselista
+   som ljudet schemaläggs från, så klaviaturen alltid är i synk. */
+function activeMidisAtBeat(events, beat){
+  const out = [];
+  events.forEach(e => {
+    if (beat >= e.start && beat < e.start + e.beats && !out.includes(e.midi))
+      out.push(e.midi);
+  });
+  return out.sort((a, b) => a - b);
+}
 /*LOGIC-END*/
 /* ================= App ================= */
 const $ = id => document.getElementById(id);
@@ -459,6 +541,8 @@ let selValue = "fjarde", isRest = false, selAcc = null;
 let selected = null; /* {bar, staff, idx} */
 let undoStack = [];
 let playing = null;  /* {bar, staff, idx} currently highlighted */
+let playingNotes = []; /* alla klingande noter {bar, staff, idx, midi} */
+let pianoOpen = false, pianoRangeKey = "", hoverMidi = null, flashMidi = null;
 
 function saveLocal(){
   try{
@@ -797,7 +881,7 @@ function render(){
       bar[staff].forEach((it, idx) => {
         const cx = centers[idx];
         const isSel = selected && selected.bar === bi && selected.staff === staff && selected.idx === idx;
-        const isPlay = playing && playing.bar === bi && playing.staff === staff && playing.idx === idx;
+        const isPlay = playingNotes.some(n => n.bar === bi && n.staff === staff && n.idx === idx);
         const color = isPlay ? "#00857a" : isSel ? PINK : INK;
         s += '<g data-note="' + bi + ',' + staff + ',' + idx + '" style="cursor:pointer">';
         if (it.type === "rest"){
@@ -879,6 +963,7 @@ function render(){
   s += '</svg>';
   $("stage").innerHTML = s;
   syncToolbar();
+  renderPiano();
 }
 function syncToolbar(){
   document.querySelectorAll(".clefBtn").forEach(b =>
@@ -915,6 +1000,90 @@ function syncToolbar(){
     } else { selected = null; bar.classList.remove("show"); }
   } else bar.classList.remove("show");
 }
+
+/* ---- Pianoklaviatur under notraderna ---- */
+function selectedMidi(){
+  if (!selected) return null;
+  const it = state.bars[selected.bar] &&
+             state.bars[selected.bar][selected.staff][selected.idx];
+  return it && it.type === "note" ? midiOf(it.step, it.acc, state.key) : null;
+}
+function renderPiano(){
+  if (!pianoOpen) return;
+  const midis = buildEvents(state.bars, state.clefMode, state.key, state.capacity)
+    .map(e => e.midi);
+  const range = pianoRangeForNotes(midis);
+  const rangeKey = range.low + "-" + range.high;
+  if (rangeKey !== pianoRangeKey){
+    pianoRangeKey = rangeKey;
+    const layoutKeys = keyboardKeys(range.low, range.high);
+    const whiteW = 100 / layoutKeys.whiteCount;
+    $("pianoKeys").innerHTML = layoutKeys.keys.map(k => {
+      const label = k.midi % 12 === 0 ? k.name : k.name.replace(/\d+$/, "");
+      const cls = "pKey " + (k.black ? "black" : "white") +
+                  (k.midi === 60 ? " middleC" : "");
+      const style = k.black
+        ? "left:" + ((k.whiteIndex + 1) * whiteW) + "%;width:" + (whiteW * 0.62) + "%"
+        : "left:" + (k.whiteIndex * whiteW) + "%;width:" + whiteW + "%";
+      return '<button type="button" class="' + cls + '" data-midi="' + k.midi +
+             '" style="' + style + '" aria-label="Tangent ' + k.name +
+             (k.midi === 60 ? " (mitten-C)" : "") + '">' +
+             (k.black ? "" : '<span class="kName">' + label + '</span>') + '</button>';
+    }).join("");
+  }
+  updatePianoHighlights();
+}
+function updatePianoHighlights(){
+  if (!pianoOpen) return;
+  const active = new Set(playingNotes.map(n => n.midi));
+  if (flashMidi !== null) active.add(flashMidi);
+  const sel = selectedMidi();
+  document.querySelectorAll(".pKey").forEach(el => {
+    const midi = +el.dataset.midi;
+    el.classList.toggle("active", active.has(midi));
+    el.classList.toggle("hover", midi === hoverMidi && !active.has(midi));
+    el.classList.toggle("selected", midi === sel);
+  });
+}
+$("pianoToggle").addEventListener("click", () => {
+  pianoOpen = !pianoOpen;
+  $("pianoPanel").hidden = !pianoOpen;
+  $("pianoToggle").classList.toggle("on", pianoOpen);
+  $("pianoToggle").setAttribute("aria-expanded", pianoOpen ? "true" : "false");
+  $("pianoToggle").textContent = pianoOpen
+    ? "🎹 Dölj pianot" : "🎹 Se din melodi spelas på piano";
+  if (pianoOpen){
+    pianoRangeKey = ""; /* bygg om så omfånget följer melodin */
+    renderPiano();
+    ensureAudio();
+    if (samplesState === "idle") loadSamples(); /* förbered riktigt pianoljud */
+    $("pianoPanel").scrollIntoView({block:"nearest", behavior:"smooth"});
+  }
+});
+$("pianoKeys").addEventListener("click", evt => {
+  const el = evt.target.closest("[data-midi]");
+  if (!el) return;
+  const midi = +el.dataset.midi;
+  playMidi(midi, 1.4, 0);
+  flashMidi = midi;
+  updatePianoHighlights();
+  setTimeout(() => { if (flashMidi === midi){ flashMidi = null; updatePianoHighlights(); } }, 450);
+  setMsg(midiName(midi) + (midi === 60 ? " – mitten-C" : ""), "");
+});
+/* Hovra över en not i notsystemet så tänds motsvarande tangent. */
+$("stage").addEventListener("mouseover", evt => {
+  const noteEl = evt.target.closest("[data-note]");
+  let midi = null;
+  if (noteEl){
+    const p = noteEl.dataset.note.split(",");
+    const it = state.bars[+p[0]] && state.bars[+p[0]][p[1]][+p[2]];
+    if (it && it.type === "note") midi = midiOf(it.step, it.acc, state.key);
+  }
+  if (midi !== hoverMidi){ hoverMidi = midi; updatePianoHighlights(); }
+});
+$("stage").addEventListener("mouseleave", () => {
+  if (hoverMidi !== null){ hoverMidi = null; updatePianoHighlights(); }
+});
 
 /* ---- Editing interactions ---- */
 function svgPoint(evt){
@@ -1036,6 +1205,7 @@ function stopPlayback(){
   activeGains = [];
   activeVoices = {};
   playing = null;
+  playingNotes = [];
   $("playBtn").textContent = "▶ Spela";
   render();
 }
@@ -1075,10 +1245,19 @@ function beginPlayback(events){
       else { stopPlayback(); setMsg("Färdigspelat! 🎶", "good"); }
       return;
     }
-    let cur = null;
-    events.forEach(e => { if (beat >= e.start && beat < e.start + e.beats) cur = e; });
-    const next = cur ? {bar:cur.bar, staff:cur.staff, idx:cur.idx} : null;
-    if (JSON.stringify(next) !== JSON.stringify(playing)){ playing = next; render(); }
+    /* Samma händelselista som ljudet: alla klingande noter (även G+F
+       samtidigt i pianoläge) markeras i notsystemet och på klaviaturen,
+       och slocknar vid notslut. */
+    const activeMidis = activeMidisAtBeat(events, beat);
+    const nextNotes = events
+      .filter(e => beat >= e.start && beat < e.start + e.beats &&
+                   activeMidis.includes(e.midi))
+      .map(e => ({bar:e.bar, staff:e.staff, idx:e.idx, midi:e.midi}));
+    if (JSON.stringify(nextNotes) !== JSON.stringify(playingNotes)){
+      playingNotes = nextNotes;
+      playing = nextNotes[0] || null;
+      render();
+    }
   }, 50);
 }
 $("playBtn").addEventListener("click", () => { isPlaying ? stopPlayback() : startPlayback(); });
