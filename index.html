@@ -63,6 +63,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
   main{padding:0} .card{box-shadow:none;border:none;padding:0}
   #printTitle{display:block;text-align:center;font-size:28px;margin:10px 0 4px}
   #stage svg{min-width:0}
+  .no-print{display:none!important}
 }
 </style>
 </head>
@@ -119,8 +120,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       </div>
       <div class="trow">
         <button type="button" id="undoBtn">↩ Ångra</button>
-        <button type="button" id="addBarBtn">➕ Takt</button>
-        <button type="button" id="delBarBtn">➖ Takt</button>
+        <button type="button" id="addBarBtn">➕ Rad (4 takter)</button>
+        <button type="button" id="delBarBtn">➖ Sista raden</button>
         <span style="flex:1"></span>
         <button type="button" id="clearBtn">🗑️ Rensa allt</button>
       </div>
@@ -153,6 +154,9 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       på en linje eller i ett mellanrum. Under varje takt står taktmatten, till exempel
       <b>3/4 pulsslag</b>. Blir den grön är takten full, precis som den ska vara!
       Klicka på en not för att flytta den upp eller ner, byta förtecken eller ta bort den.
+      Behöver melodin bli längre? Klicka på <b>plusknappen ➕</b> till höger om en rad
+      så läggs en ny rad med fyra takter till under den (upp till 64 takter).
+      Minusknappen tar bort sista raden.
       Toner utanför linjerna får <b>hjälpstreck</b>.
       <br><b>Spara på tre sätt:</b>
       1) Melodin <b>sparas automatiskt</b> i den här webbläsaren – öppna Notappen på samma
@@ -164,7 +168,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.0 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B</footer>
+<footer>Notappen v1.1 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B</footer>
 
 <script>
 "use strict";
@@ -197,6 +201,30 @@ const KEYSIGS = {
 };
 const SHARP_ORDER = ["F","C","G","D","A","E","B"];
 const FLAT_ORDER  = ["B","E","A","D","G","C","F"];
+const BARS_PER_ROW = 4;
+const MAX_BARS = 64; /* 16 rader à 4 takter */
+function emptyBar(){ return {G:[], F:[]}; }
+/* Lägg till en ny rad (4 takter) under raden afterRow (0-baserad).
+   Returnerar false om maxgränsen redan är nådd. */
+function addRowAfter(bars, afterRow){
+  if (bars.length >= MAX_BARS) return false;
+  const at = Math.min((afterRow + 1) * BARS_PER_ROW, bars.length);
+  const n = Math.min(BARS_PER_ROW, MAX_BARS - bars.length);
+  bars.splice(at, 0, ...Array.from({length:n}, emptyBar));
+  return true;
+}
+function lastRowStart(bars){
+  return Math.floor((bars.length - 1) / BARS_PER_ROW) * BARS_PER_ROW;
+}
+function lastRowHasNotes(bars){
+  return bars.slice(lastRowStart(bars)).some(b => b.G.length || b.F.length);
+}
+/* Ta bort sista raden. Minst en rad (4 takter) behålls alltid. */
+function removeLastRow(bars){
+  if (bars.length <= BARS_PER_ROW) return false;
+  bars.splice(lastRowStart(bars));
+  return true;
+}
 
 function stepLetter(step){ return LETTERS[((step % 7) + 7) % 7]; }
 function stepOctave(step){ return Math.floor(step / 7); }
@@ -312,7 +340,7 @@ function parseProject(text){
   if (!["G","F","GF"].includes(d.clefMode)) throw new Error("Okänd klav");
   if (!(d.key in KEYSIGS)) throw new Error("Okänd tonart");
   if (![2,3,4].includes(d.capacity)) throw new Error("Okänd taktart");
-  const bars = d.bars.slice(0, 16).map(bar => {
+  const bars = d.bars.slice(0, MAX_BARS).map(bar => {
     const clean = staff => (Array.isArray(bar[staff]) ? bar[staff] : []).map(it => {
       if (!(it.value in VALUES)) throw new Error("Okänt notvärde");
       if (it.type === "rest") return {type:"rest", value:it.value};
@@ -495,13 +523,13 @@ function miniIconSVG(value, rest){
     (VALUES[value].dot ? dotSVG(cx, cy, false, INK) : "") + '</svg>';
 }
 /* ---- Rendering ---- */
-const W = 980, BARS_PER_ROW = 4;
+const W = 1020, RIGHT = 964; /* RIGHT = notsystemets högerkant, plusknapp till höger om den */
 function staves(){ return state.clefMode === "GF" ? ["G","F"] : [state.clefMode]; }
 function leftX(){
   return 16 + 56 + keySigPositions("G", state.key).length * 17 + 36;
 }
 function render(){
-  const lx = leftX(), barW = (W - 16 - lx) / BARS_PER_ROW;
+  const lx = leftX(), barW = (RIGHT - lx) / BARS_PER_ROW;
   const grand = state.clefMode === "GF";
   const rowH = grand ? 318 : 196;
   const rows = Math.ceil(state.bars.length / BARS_PER_ROW);
@@ -519,7 +547,7 @@ function render(){
       const top = staffTop[staff], bottom = top + 4 * GAP;
       for (let i = 0; i < 5; i++){
         const y = top + i * GAP;
-        s += '<line x1="16" y1="' + y + '" x2="' + (W-16) + '" y2="' + y +
+        s += '<line x1="16" y1="' + y + '" x2="' + RIGHT + '" y2="' + y +
              '" stroke="#9aa3b8" stroke-width="1.5"/>';
       }
       if (col === 0){
@@ -629,6 +657,26 @@ function render(){
     s += '<text x="' + (barX + barW/2) + '" y="' + (botMost + 36) + '" text-anchor="middle" ' +
          'font-size="15" font-weight="800" fill="' + labelColor + '">' + label + '</text>';
   });
+  /* plusknapp till höger om varje rad + minus för sista raden */
+  for (let row = 0; row < rows; row++){
+    const rowY = row * rowH + 4;
+    const cy = grand ? rowY + 153 : rowY + 84;
+    const full = state.bars.length >= MAX_BARS;
+    s += '<g class="no-print" data-addrow="' + row + '" style="cursor:' +
+         (full ? "default" : "pointer") + '" opacity="' + (full ? "0.35" : "1") + '">' +
+         '<title>Lägg till en ny rad med fyra takter under den här raden</title>' +
+         '<circle cx="992" cy="' + cy + '" r="21" fill="' + ACCENT + '"/>' +
+         '<text x="992" y="' + (cy + 11) + '" text-anchor="middle" font-size="32" ' +
+         'font-weight="800" fill="#fff" style="pointer-events:none">+</text></g>';
+    if (row === rows - 1 && rows > 1){
+      s += '<g class="no-print" data-delrow="1" style="cursor:pointer">' +
+           '<title>Ta bort sista raden</title>' +
+           '<circle cx="992" cy="' + (cy + 54) + '" r="16" fill="#fff" stroke="' + PINK +
+           '" stroke-width="2.6"/>' +
+           '<text x="992" y="' + (cy + 63) + '" text-anchor="middle" font-size="26" ' +
+           'font-weight="800" fill="' + PINK + '" style="pointer-events:none">−</text></g>';
+    }
+  }
   s += '<circle id="ghost" r="10" fill="' + PINK + '" opacity="0.45" style="display:none;pointer-events:none"/>';
   s += '</svg>';
   $("stage").innerHTML = s;
@@ -653,8 +701,8 @@ function syncToolbar(){
   if (document.activeElement !== titleEl) titleEl.value = state.title;
   $("printTitle").textContent = state.title || "Min melodi";
   $("undoBtn").disabled = !undoStack.length;
-  $("addBarBtn").disabled = state.bars.length >= 16;
-  $("delBarBtn").disabled = state.bars.length <= 1;
+  $("addBarBtn").disabled = state.bars.length >= MAX_BARS;
+  $("delBarBtn").disabled = state.bars.length <= BARS_PER_ROW;
   /* selected bar */
   const bar = $("selBar");
   if (selected){
@@ -682,7 +730,7 @@ function clampPos(p, staff){
 }
 function placeAt(barIdx, staff, x, y, top, barX){
   const bottom = top + 4 * GAP;
-  const barW = (W - 16 - leftX()) / BARS_PER_ROW;
+  const barW = (RIGHT - leftX()) / BARS_PER_ROW;
   const items = state.bars[barIdx][staff];
   const beats = VALUES[selValue].beats;
   if (barBeats(items) + beats > state.capacity + 1e-9){
@@ -717,6 +765,9 @@ function placeAt(barIdx, staff, x, y, top, barX){
   }
 }
 $("stage").addEventListener("click", evt => {
+  const addEl = evt.target.closest("[data-addrow]");
+  if (addEl){ addRowUI(+addEl.dataset.addrow); return; }
+  if (evt.target.closest("[data-delrow]")){ removeLastRowUI(); return; }
   const noteEl = evt.target.closest("[data-note]");
   if (noteEl){
     const parts = noteEl.dataset.note.split(",");
@@ -882,17 +933,29 @@ $("undoBtn").addEventListener("click", () => {
   selected = null; saveLocal(); render();
   setMsg("Ångrat ↩", "");
 });
+function addRowUI(afterRow){
+  if (state.bars.length >= MAX_BARS){
+    setMsg("Nu är melodin så lång den kan bli här: " + MAX_BARS + " takter! 🎼", "bad");
+    return;
+  }
+  stopPlayback();
+  mutate(() => { addRowAfter(state.bars, afterRow); });
+  setMsg("Ny rad med fyra takter tillagd ➕ Nu har melodin " + state.bars.length + " takter.", "good");
+  const btn = document.querySelector('[data-addrow="' + (afterRow + 1) + '"]');
+  if (btn) btn.scrollIntoView({block:"nearest", behavior:"smooth"});
+}
+function removeLastRowUI(){
+  if (state.bars.length <= BARS_PER_ROW) return;
+  if (lastRowHasNotes(state.bars) &&
+      !confirm("Sista raden har noter. Ta bort hela raden ändå?")) return;
+  stopPlayback();
+  mutate(() => { removeLastRow(state.bars); });
+  setMsg("Sista raden borttagen. Nu har melodin " + state.bars.length + " takter.", "");
+}
 $("addBarBtn").addEventListener("click", () => {
-  if (state.bars.length >= 16) return;
-  mutate(() => { state.bars.push({G:[], F:[]}); });
+  addRowUI(Math.ceil(state.bars.length / BARS_PER_ROW) - 1);
 });
-$("delBarBtn").addEventListener("click", () => {
-  if (state.bars.length <= 1) return;
-  const last = state.bars[state.bars.length - 1];
-  if ((last.G.length || last.F.length) &&
-      !confirm("Sista takten har noter. Ta bort den ändå?")) return;
-  mutate(() => { state.bars.pop(); });
-});
+$("delBarBtn").addEventListener("click", removeLastRowUI);
 $("clearBtn").addEventListener("click", () => {
   if (!hasNotes()) return;
   if (!confirm("Rensa alla noter? (Du kan ångra efteråt.)")) return;

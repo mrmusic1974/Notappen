@@ -18,7 +18,9 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
 - **Taktmatte** under varje takt (t.ex. 3/4 pulsslag) med färg: grön = full takt
 - **Uppspelning** med pianoljud, tempo, loop och metronom; aktuell not markeras
 - **Redigering:** klicka på en not för att flytta den tonsteg upp/ner, byta förtecken
-  eller ta bort; ångra; lägg till/ta bort takter (upp till 16)
+  eller ta bort; ångra
+- **Dynamiska rader:** plusknappen ➕ till höger om en rad lägger till en ny rad
+  med fyra takter under den (upp till 64 takter); minusknappen tar bort sista raden
 - **Tonnamn** kan visas på noterna
 
 ## Spara på tre sätt
