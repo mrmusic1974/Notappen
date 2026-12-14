@@ -17,7 +17,8 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
 - **Notvärden** i egen rad (helnot, halvnot, fjärdedel, åttondel, sextondel) och
   **punkterade** för sig i raden under – alla fem värdena finns punkterade
   (punkterad helnot till punkterad sextondel) – plus pauser i alla värden
-  via Paus-knappen. Flaggor och F-klav ritade som riktig notgravyr
+  via Paus-knappen. Flaggor, pauser och F-klav som riktig notgravyr (v1.9.2: graverade
+  flagg- och pausglyfer; sextondelspaus av två åttondelsglyfer)
 - **Förtecken** per not: kors ♯, b ♭ och återställning ♮
 - **Taktmatte** under varje takt (t.ex. 3/4 pulsslag) med färg: grön = full takt
 - **Uppspelning** med riktigt pianoljud (samplingar, se nedan), tempo, loop och
@@ -35,7 +36,11 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
   eller ta bort; **🧽 Radergummi** suddar enskilda noter/pauser med ett klick
   (Esc eller knappen igen stänger av); ångra. G-klaven är en riktig
   graverad klavform med spiralen runt G-linjen (v1.9.1; formen från
-  Wikimedia Commons "GClef.svg", public domain)
+  Wikimedia Commons "GClef.svg", public domain). Flaggor och
+  fjärdedels-/åttondelspauser är graverade glyfformer från Wikimedia
+  Commons ("UpSingleFlag.svg", "DownSingleFlag.svg", "QuarterRest.svg",
+  "8thRest.svg" av っ, CC BY 2.5); knappikonerna för klav/paus är
+  inline-SVG av samma glyfer i stället för musik-Unicode
 - **Dynamiska rader:** plusknappen ➕ till höger om en rad lägger till en ny rad
   med fyra takter under den (upp till 64 takter); minusknappen tar bort sista raden
 - **Tonnamn** kan visas på noterna

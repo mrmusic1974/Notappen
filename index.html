@@ -31,6 +31,7 @@ button.primary:hover{filter:brightness(1.08);color:#fff}
 button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 button.on:hover{color:#fff}
 button:disabled{opacity:.45;cursor:default}
+.btnGlyph{vertical-align:-5px;margin-right:3px}
 select,input[type=text]{font:inherit;border:2px solid var(--line);border-radius:999px;
   padding:8px 14px;background:#fff;color:var(--ink);font-weight:600}
 select:focus,input[type=text]:focus{outline:none;border-color:var(--accent)}
@@ -139,8 +140,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       </div>
       <div class="trow">
         <span class="lbl">Klav</span>
-        <button type="button" class="clefBtn" data-clef="G">𝄞 G-klav</button>
-        <button type="button" class="clefBtn" data-clef="F">𝄢 F-klav</button>
+        <button type="button" class="clefBtn" data-clef="G">G-klav</button>
+        <button type="button" class="clefBtn" data-clef="F">F-klav</button>
         <button type="button" class="clefBtn" data-clef="GF">🎹 Piano (G + F)</button>
         <span class="lbl" style="min-width:auto;margin-left:10px">Tonart</span>
         <select id="keySel" aria-label="Tonart">
@@ -174,7 +175,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       <div class="trow" id="valueRow" aria-label="Notvärden">
         <span class="lbl">Notvärden</span>
         <!-- plain value buttons injected by JS -->
-        <button type="button" id="restToggle">𝄽 Paus i stället</button>
+        <button type="button" id="restToggle">Paus i stället</button>
       </div>
       <div class="trow" id="dottedRow" aria-label="Punkterade notvärden">
         <span class="lbl">Punkterade</span>
@@ -281,7 +282,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.9.1 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
+<footer>Notappen v1.9.2 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
 Pianoljud: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
 av Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>,
 MP3 via <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a></footer>
@@ -1180,6 +1181,23 @@ function noteHeadSVG(cx, cy, value, color){
     cx + ' ' + cy + ')" fill="' + (v.filled ? color : "#fff") + '" stroke="' + color +
     '" stroke-width="2.4"/>';
 }
+/* Flaggor och pauser: riktiga graverade glyfformer från Wikimedia Commons
+   (samma serie som G-klaven; "UpSingleFlag.svg", "DownSingleFlag.svg",
+   "QuarterRest.svg", "8thRest.svg" av っ, CC BY 2.5 — se README).
+   Koordinaterna är normaliserade till glyfens eget origo:
+   flagga upp bbox x 0–7,44 y 0–17,75 (fäster upptill vänster),
+   flagga ner x 0–7,44 y 0,23–18 (fäster nedtill vänster),
+   fjärdedelspaus x −0,12–6,76 y 1,5–21,05, åttondelspaus
+   x −0,09–6,75 y 7,63–18,43. Sextondel = dubbel flagga, och
+   sextondelspaus = två åttondelsglyfer förskjutna (som i gravyr). */
+const FLAG_UP_PATH = "M 7.407 11.065 C 7.437 13.175 6.475 15.194 5.027 16.694 C 4.732 17.062 3.928 17.748 3.782 17.646 C 3.595 17.515 4.259 16.913 4.592 16.593 C 6.060 15.068 6.922 12.901 6.628 10.778 C 6.249 8.842 4.671 7.443 3.122 6.371 C 2.143 5.699 1.098 5.122 0.000 4.668 L 0.000 -0.021 L 0.522 -0.019 C 0.941 1.908 2.678 3.414 3.977 4.772 C 4.884 5.742 5.952 6.599 6.562 7.804 C 7.110 8.799 7.412 9.928 7.407 11.065 z";
+const FLAG_DOWN_PATH = "M 7.407 6.914 C 7.437 4.805 6.475 2.785 5.027 1.285 C 4.732 0.917 3.928 0.231 3.782 0.333 C 3.595 0.464 4.259 1.066 4.592 1.386 C 6.060 2.911 6.922 5.079 6.628 7.201 C 6.249 9.137 4.671 10.536 3.122 11.609 C 2.143 12.280 1.098 12.858 0.000 13.311 L 0.000 18.000 L 0.522 17.998 C 0.941 16.072 2.678 14.565 3.977 13.207 C 4.884 12.237 5.952 11.380 6.562 10.175 C 7.110 9.180 7.412 8.051 7.407 6.914 z";
+const REST_QUARTER_PATH = "M 5.980 16.759 C 6.755 17.085 6.661 18.460 5.705 17.798 C 4.987 16.909 3.619 16.140 2.622 17.107 C 1.795 17.873 2.068 19.265 2.997 19.810 C 3.651 19.944 4.148 21.052 3.076 20.637 C 1.531 20.110 -0.118 18.787 0.007 16.995 C -0.016 15.774 1.239 15.017 2.353 15.101 C 2.801 14.941 4.039 15.581 3.984 15.298 C 3.230 14.141 2.371 13.046 1.696 11.843 C 1.458 11.116 1.980 10.424 2.201 9.745 C 2.681 8.548 3.217 7.372 3.655 6.159 C 3.696 5.413 3.033 4.884 2.690 4.272 C 2.293 3.638 1.773 3.068 1.483 2.377 C 1.503 1.500 2.411 2.481 2.657 2.839 C 3.731 4.113 4.860 5.344 5.896 6.649 C 6.588 7.492 5.943 8.480 5.607 9.322 C 5.108 10.578 4.471 11.787 4.105 13.088 C 4.057 14.160 4.841 15.047 5.344 15.936 C 5.538 16.224 5.754 16.496 5.980 16.759 z";
+const REST_EIGHTH_PATH = "M 6.750 7.917 C 5.678 11.417 4.606 14.917 3.533 18.417 C 3.326 18.420 3.118 18.422 2.910 18.425 C 3.736 15.694 4.562 12.963 5.387 10.232 C 4.439 11.105 3.073 11.341 1.826 11.235 C 0.898 11.147 0.016 10.389 0.008 9.415 C -0.085 8.525 0.669 7.628 1.584 7.667 C 2.561 7.634 3.414 8.672 3.114 9.622 C 3.071 10.074 2.632 10.308 2.436 10.617 C 2.769 10.827 3.227 10.617 3.594 10.550 C 4.557 10.252 5.472 9.595 5.869 8.645 C 5.946 8.407 6.024 8.169 6.101 7.931 C 6.318 7.926 6.534 7.922 6.750 7.917 z";
+function glyphPath(d, tx, ty, scale, color){
+  return '<path transform="translate(' + tx.toFixed(2) + ' ' + ty.toFixed(2) +
+    ') scale(' + scale.toFixed(4) + ')" fill="' + color + '" d="' + d + '"/>';
+}
 function stemFlagSVG(cx, cy, value, up, color){
   const v = VALUES[value];
   if (!v.stem) return "";
@@ -1188,20 +1206,14 @@ function stemFlagSVG(cx, cy, value, up, color){
   let s = '<line x1="' + sx + '" y1="' + cy + '" x2="' + sx + '" y2="' + ey +
           '" stroke="' + color + '" stroke-width="2.6"/>';
   if (v.flag){
-    /* Flagga som fylld gravyrform: fäster i skaftets ände, sväller utåt
-       höger och smalnar av till en spets mot nothuvudet — böjer sig
-       aldrig in i skaftet. Skaft ner = spegelvänd, fortfarande höger sida. */
-    const dir = up ? 1 : -1;
-    const flagPath = fy => {
-      const P = (dx, dy) => (sx + dx) + " " + (fy + dir * dy);
-      return '<path fill="' + color + '" d="M' + P(0,0) +
-        " C" + P(3,2) + " " + P(11,6) + " " + P(13.5,14) +
-        " C" + P(14.5,21) + " " + P(9,30) + " " + P(1.5,36) +
-        " C" + P(6.5,28) + " " + P(8,20) + " " + P(6.5,13) +
-        " C" + P(5,8) + " " + P(2,5) + " " + P(0,3) + ' Z"/>';
-    };
-    s += flagPath(ey);
-    if (v.flag2) s += flagPath(ey + dir * 14); /* sextondel: dubbel flagga */
+    /* Flaggan fäster i skaftets ände och sväller åt höger, som i gravyr:
+       2,4 linjemellanrum hög, vänsterkanten i linje med skaftet. */
+    const scale = 2.4 * GAP / 18;
+    const flagAt = fy => up
+      ? glyphPath(FLAG_UP_PATH, sx - 1.3, fy, scale, color)
+      : glyphPath(FLAG_DOWN_PATH, sx - 1.3, fy - 18 * scale, scale, color);
+    s += flagAt(ey);
+    if (v.flag2) s += flagAt(ey + (up ? 15 : -15)); /* sextondel: dubbel flagga */
   }
   return s;
 }
@@ -1212,26 +1224,41 @@ function dotSVG(cx, cy, onLine, color){
 function restSVG(cx, bottomY, value, color){
   const midY = bottomY - 2 * GAP; /* middle line */
   let s = "";
-  if (value === "hel" || value === "helP" || value === "halvP"){
-    /* hangs from 2nd line from top */
+  if (value === "hel" || value === "helP"){
+    /* helnotspaus hänger från 2:a linjen uppifrån */
     const y = bottomY - 3 * GAP;
-    s = '<rect x="' + (cx-12) + '" y="' + y + '" width="24" height="9" fill="' + color + '"/>';
-  } else if (value === "halv"){
-    s = '<rect x="' + (cx-12) + '" y="' + (midY-9) + '" width="24" height="9" fill="' + color + '"/>';
+    s = '<rect x="' + (cx-11) + '" y="' + y + '" width="22" height="9" fill="' + color + '"/>';
+  } else if (value === "halv" || value === "halvP"){
+    /* halvnotspaus sitter på mittlinjen */
+    s = '<rect x="' + (cx-11) + '" y="' + (midY-9) + '" width="22" height="9" fill="' + color + '"/>';
   } else if (value === "fjarde" || value === "fjardeP"){
-    s = '<path d="M' + (cx+7) + ' ' + (midY-30) + ' L' + (cx-8) + ' ' + (midY-13) +
-        ' L' + (cx+8) + ' ' + (midY-2) + ' L' + (cx-6) + ' ' + (midY+11) +
-        ' C' + (cx-12) + ' ' + (midY+22) + ' ' + (cx+4) + ' ' + (midY+28) + ' ' + (cx+8) + ' ' + (midY+18) +
-        '" fill="none" stroke="' + color + '" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
-  } else { /* attonde / attondeP / sextonde */
-    s = '<circle cx="' + (cx+4) + '" cy="' + (midY-12) + '" r="6" fill="' + color + '"/>' +
-        '<path d="M' + (cx+9) + ' ' + (midY-16) + ' L' + (cx-7) + ' ' + (midY+22) +
-        '" stroke="' + color + '" stroke-width="3.4" stroke-linecap="round"/>';
-    if (value === "sextonde" || value === "sextondeP") /* extra prick = sextondelspaus */
-      s += '<circle cx="' + (cx+1) + '" cy="' + (midY+4) + '" r="6" fill="' + color + '"/>';
+    /* graverad fjärdedelspaus, 2,9 mellanrum hög, centrerad kring mittlinjen */
+    const scale = 2.9 * GAP / 19.55;
+    s = glyphPath(REST_QUARTER_PATH, cx - 3.32 * scale, midY - 11.28 * scale, scale, color);
+  } else if (value === "attonde" || value === "attondeP"){
+    /* graverad åttondelspaus, 1,8 mellanrum hög, pricken över mittlinjen */
+    const scale = 1.8 * GAP / 10.8;
+    s = glyphPath(REST_EIGHTH_PATH, cx - 3.33 * scale, midY - 2 - 13.03 * scale, scale, color);
+  } else { /* sextonde / sextondeP: två åttondelsglyfer, som i gravyr */
+    const scale = 1.55 * GAP / 10.8;
+    s = glyphPath(REST_EIGHTH_PATH, cx - 1 - 3.33 * scale, midY - 9 - 13.03 * scale, scale, color) +
+        glyphPath(REST_EIGHTH_PATH, cx - 4 - 3.33 * scale, midY + 7 - 13.03 * scale, scale, color);
   }
   if (VALUES[value].dot) s += '<circle cx="' + (cx+22) + '" cy="' + (midY-HALF) + '" r="3.6" fill="' + color + '"/>';
   return s;
+}
+/* Små glyfikoner till knapparna (inline-SVG i stället för musik-Unicode,
+   som renderas trasigt i vissa typsnitt). */
+function btnGlyphSVG(kind){
+  if (kind === "G")
+    return '<svg class="btnGlyph" width="11" height="24" viewBox="0 0 11 24" aria-hidden="true">' +
+      glyphPath(G_CLEF_PATH, 1, 0, 24 / 40.768, "currentColor") + '</svg>';
+  if (kind === "F")
+    return '<svg class="btnGlyph" width="22" height="24" viewBox="0 0 22 24" aria-hidden="true">' +
+      '<g transform="translate(1 1) scale(0.42) translate(16 26)">' +
+      fClefSVG(0, 0).split('fill="' + INK + '"').join('fill="currentColor"') + '</g></svg>';
+  return '<svg class="btnGlyph" width="14" height="24" viewBox="0 0 14 24" aria-hidden="true">' +
+    glyphPath(REST_EIGHTH_PATH, 0.5, -12.5, 1.9, "currentColor") + '</svg>';
 }
 function miniIconSVG(value, rest){
   /* small toolbar icon, staff-less, scaled so stem+flag fit the button */
@@ -1425,7 +1452,14 @@ function syncToolbar(){
   document.querySelectorAll(".accBtn").forEach(b =>
     b.classList.toggle("on", (b.dataset.acc === "" ? null : +b.dataset.acc) === selAcc));
   $("restToggle").classList.toggle("on", isRest);
-  $("restToggle").textContent = isRest ? "🎵 Not i stället" : "𝄽 Paus i stället";
+  $("restToggle").innerHTML = isRest ? "🎵 Not i stället"
+                                     : btnGlyphSVG("rest") + "Paus i stället";
+  document.querySelectorAll(".clefBtn").forEach(b => {
+    if (b.dataset.glyphDone) return;
+    b.dataset.glyphDone = "1";
+    if (b.dataset.clef === "G") b.innerHTML = btnGlyphSVG("G") + "G-klav";
+    if (b.dataset.clef === "F") b.innerHTML = btnGlyphSVG("F") + "F-klav";
+  });
   $("namesToggle").classList.toggle("on", state.showNames);
   $("keySel").value = state.key;
   $("tempo").value = state.tempo;
