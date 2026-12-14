@@ -28,6 +28,8 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
   tänds i synk med uppspelningen – även båda systemen samtidigt i
   pianoläge – och slocknar vid notslut. Klicka på en tangent för att
   höra den; hovra över en not så tänds motsvarande tangent.
+  Bredvid pianoknappen finns en extra ▶ Spela/⏹ Stopp-knapp i synk med
+  huvudknappen, så man slipper scrolla upp vid många notrader.
   Klaviaturen döljs vid utskrift
 - **Redigering:** klicka på en not för att flytta den tonsteg upp/ner, byta förtecken
   eller ta bort; ångra

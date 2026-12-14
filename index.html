@@ -52,8 +52,9 @@ select:focus,input[type=text]:focus{outline:none;border-color:var(--accent)}
 #stageWrap{overflow-x:auto}
 #stage svg{width:100%;height:auto;display:block;min-width:640px}
 /* Pianoklaviatur under notraderna */
-#pianoBar{text-align:center;margin-top:14px}
+#pianoBar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-top:14px}
 #pianoToggle{font-size:17px;padding:11px 24px;border-color:var(--accent);color:var(--accent)}
+#pianoPlayBtn{padding:11px 26px}
 #pianoToggle.on{background:linear-gradient(90deg,var(--accent),var(--pink));border-color:transparent;color:#fff}
 #pianoPanel{margin-top:12px;background:linear-gradient(180deg,#2b2f3a,#1e2433);
   border-radius:16px;padding:16px 14px 12px;box-shadow:inset 0 2px 10px rgba(0,0,0,.35)}
@@ -167,7 +168,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
         <button type="button" id="namesToggle" style="margin-left:10px">🔤 Visa tonnamn</button>
       </div>
       <div class="trow">
-        <button type="button" id="playBtn" class="primary">▶ Spela</button>
+        <button type="button" id="playBtn" class="primary" aria-pressed="false">▶ Spela</button>
         <span class="tempoWrap">Tempo <input type="range" id="tempo" min="40" max="180" value="96">
           <span id="tempoVal">96</span> BPM</span>
         <button type="button" id="loopToggle">🔁 Loop</button>
@@ -196,6 +197,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
 
     <div id="pianoBar">
       <button type="button" id="pianoToggle" aria-expanded="false" aria-controls="pianoPanel">🎹 Se din melodi spelas på piano</button>
+      <button type="button" id="pianoPlayBtn" class="primary" aria-pressed="false">▶ Spela</button>
     </div>
     <div id="pianoPanel" hidden>
       <p id="pianoHint">Tryck på ▶ Spela så tänds tangenterna när tonerna låter.
@@ -226,7 +228,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
       Toner utanför linjerna får <b>hjälpstreck</b>.
       Med <b>🎹 Se din melodi spelas på piano</b> öppnas en klaviatur under
       noterna – tangenterna tänds i takt med uppspelningen, och du kan klicka
-      på tangenterna för att hitta toner.
+      på tangenterna för att hitta toner. Bredvid pianoknappen finns också
+      en <b>▶ Spela</b>-knapp, så du slipper scrolla upp vid många notrader.
       <br><b>Spara på tre sätt:</b>
       1) Melodin <b>sparas automatiskt</b> i den här webbläsaren – öppna Notappen på samma
       Chromebook nästa lektion så ligger den kvar.
@@ -237,7 +240,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.6 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
+<footer>Notappen v1.7 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
 Pianoljud: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
 av Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>,
 MP3 via <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a></footer>
@@ -1197,6 +1200,19 @@ function moveSelected(dir){
 /* ---- Playback ---- */
 let playTimer = null, loopOn = false, metroOn = false, isPlaying = false;
 let playRequest = 0;
+/* Huvudknappen och knappen bredvid pianot är samma kontroll i två lägen:
+   de delar tillstånd och uppdateras alltid tillsammans. Även medan
+   pianoljudet laddas går uppspelningen att stoppa, så ingen av dem
+   inaktiveras då. */
+function updatePlayButtons(){
+  ["playBtn", "pianoPlayBtn"].forEach(id => {
+    const btn = $(id);
+    btn.textContent = isPlaying ? "⏹ Stopp" : "▶ Spela";
+    btn.disabled = false;
+    btn.setAttribute("aria-pressed", isPlaying ? "true" : "false");
+  });
+}
+function togglePlayback(){ isPlaying ? stopPlayback() : startPlayback(); }
 function stopPlayback(){
   isPlaying = false;
   playRequest++;
@@ -1206,7 +1222,7 @@ function stopPlayback(){
   activeVoices = {};
   playing = null;
   playingNotes = [];
-  $("playBtn").textContent = "▶ Spela";
+  updatePlayButtons();
   render();
 }
 function startPlayback(){
@@ -1215,7 +1231,7 @@ function startPlayback(){
   stopPlayback();
   ensureAudio();
   isPlaying = true;
-  $("playBtn").textContent = "⏹ Stopp";
+  updatePlayButtons();
   /* Vänta kort på pianoljudet första gången så hela melodin får riktigt
      piano; tar det för lång tid eller misslyckas det spelar synthen. */
   if (samplesState === "idle" || samplesState === "loading"){
@@ -1260,7 +1276,8 @@ function beginPlayback(events){
     }
   }, 50);
 }
-$("playBtn").addEventListener("click", () => { isPlaying ? stopPlayback() : startPlayback(); });
+$("playBtn").addEventListener("click", togglePlayback);
+$("pianoPlayBtn").addEventListener("click", togglePlayback);
 $("loopToggle").addEventListener("click", () => {
   loopOn = !loopOn; $("loopToggle").classList.toggle("on", loopOn);
 });
