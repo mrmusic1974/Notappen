@@ -281,7 +281,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 28px}
     </div>
   </div>
 </main>
-<footer>Notappen v1.9 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
+<footer>Notappen v1.9.1 · för musikundervisningen på Trönninge skola · internationell notation B♭ och B<br>
 Pianoljud: <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a>
 av Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>,
 MP3 via <a href="https://tonejs.github.io/audio/salamander/" target="_blank" rel="noopener">Tone.js</a></footer>
@@ -1143,62 +1143,19 @@ const GAP = 18, HALF = GAP / 2;         /* staff line spacing */
 const INK = "#1e2433", ACCENT = "#6c5ce7", PINK = "#ef6ea0";
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
 
-/* G-klav som fyllda band med varierande tjocklek (som gravyr), ritad i
-   enheter av linjemellanrum med origo på G-linjen (2:a linjen nerifrån).
-   Spiralen är centrerad på G-linjen, toppen går ca 1,3 mellanrum över
-   översta linjen och svansen ca 1,5 mellanrum under nedersta linjen. */
-function ribbonPath(segs, widths){
-  const pts = [];
-  segs.forEach(seg => {
-    for (let i = 0; i < 28; i++){
-      const t = i / 28, u = 1 - t;
-      pts.push([u*u*u*seg[0][0] + 3*u*u*t*seg[1][0] + 3*u*t*t*seg[2][0] + t*t*t*seg[3][0],
-                u*u*u*seg[0][1] + 3*u*u*t*seg[1][1] + 3*u*t*t*seg[2][1] + t*t*t*seg[3][1]]);
-    }
-  });
-  pts.push(segs[segs.length-1][3]);
-  const left = [], right = [], n = pts.length;
-  pts.forEach((pt, i) => {
-    const a = pts[Math.max(0, i-1)], b = pts[Math.min(n-1, i+1)];
-    let dx = b[0]-a[0], dy = b[1]-a[1];
-    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
-    const f = i/(n-1) * (widths.length-1), j = Math.floor(f), fr = f-j;
-    const w = widths[j]*(1-fr) + widths[Math.min(j+1, widths.length-1)]*fr;
-    left.push((pt[0]-dy*w/2).toFixed(3) + " " + (pt[1]+dx*w/2).toFixed(3));
-    right.push((pt[0]+dy*w/2).toFixed(3) + " " + (pt[1]-dx*w/2).toFixed(3));
-  });
-  return "M" + left.join(" L") + " L" + right.reverse().join(" L") + " Z";
-}
-let gClefPaths = null;
+/* G-klav: riktig graverad klavform (Wikimedia Commons "GClef.svg",
+   public domain, LilyPond-stil). Glyphens spiralcentrum ligger vid
+   y=25.0 av höjden 40.768 och bredden är 15.186. Skalas till 7,1
+   linjemellanrum hög (ca 1,3 mellanrum över översta linjen, ca 1,7
+   under nedersta) och centreras i x, med spiralen runt G-linjen
+   (2:a linjen nerifrån = topY + 3*GAP). */
+const G_CLEF_PATH = "m12.049 3.5296c0.305 3.1263-2.019 5.6563-4.0772 7.7014-0.9349 0.897-0.155 0.148-0.6437 0.594-0.1022-0.479-0.2986-1.731-0.2802-2.11 0.1304-2.6939 2.3198-6.5875 4.2381-8.0236 0.309 0.5767 0.563 0.6231 0.763 1.8382zm0.651 16.142c-1.232-0.906-2.85-1.144-4.3336-0.885-0.1913-1.255-0.3827-2.51-0.574-3.764 2.3506-2.329 4.9066-5.0322 5.0406-8.5394 0.059-2.232-0.276-4.6714-1.678-6.4836-1.7004 0.12823-2.8995 2.156-3.8019 3.4165-1.4889 2.6705-1.1414 5.9169-0.57 8.7965-0.8094 0.952-1.9296 1.743-2.7274 2.734-2.3561 2.308-4.4085 5.43-4.0046 8.878 0.18332 3.334 2.5894 6.434 5.8702 7.227 1.2457 0.315 2.5639 0.346 3.8241 0.099 0.2199 2.25 1.0266 4.629 0.0925 6.813-0.7007 1.598-2.7875 3.004-4.3325 2.192-0.5994-0.316-0.1137-0.051-0.478-0.252 1.0698-0.257 1.9996-1.036 2.26-1.565 0.8378-1.464-0.3998-3.639-2.1554-3.358-2.262 0.046-3.1904 3.14-1.7356 4.685 1.3468 1.52 3.833 1.312 5.4301 0.318 1.8125-1.18 2.0395-3.544 1.8325-5.562-0.07-0.678-0.403-2.67-0.444-3.387 0.697-0.249 0.209-0.059 1.193-0.449 2.66-1.053 4.357-4.259 3.594-7.122-0.318-1.469-1.044-2.914-2.302-3.792zm0.561 5.757c0.214 1.991-1.053 4.321-3.079 4.96-0.136-0.795-0.172-1.011-0.2626-1.475-0.4822-2.46-0.744-4.987-1.116-7.481 1.6246-0.168 3.4576 0.543 4.0226 2.184 0.244 0.577 0.343 1.197 0.435 1.812zm-5.1486 5.196c-2.5441 0.141-4.9995-1.595-5.6343-4.081-0.749-2.153-0.5283-4.63 0.8207-6.504 1.1151-1.702 2.6065-3.105 4.0286-4.543 0.183 1.127 0.366 2.254 0.549 3.382-2.9906 0.782-5.0046 4.725-3.215 7.451 0.5324 0.764 1.9765 2.223 2.7655 1.634-1.102-0.683-2.0033-1.859-1.8095-3.227-0.0821-1.282 1.3699-2.911 2.6513-3.198 0.4384 2.869 0.9413 6.073 1.3797 8.943-0.5054 0.1-1.0211 0.143-1.536 0.143z";
 function gClefSVG(x, topY){
-  if (!gClefPaths){
-    const stem = [
-      [[0.30,-4.30],[-0.28,-4.42],[-0.72,-4.05],[-0.64,-3.48]],
-      [[-0.64,-3.48],[-0.58,-3.02],[-0.16,-2.86],[0.04,-2.38]],
-      [[0.04,-2.38],[0.18,-1.72],[0.24,-0.92],[0.22,-0.10]],
-      [[0.22,-0.10],[0.20,0.72],[0.12,1.50],[-0.08,2.02]],
-      [[-0.08,2.02],[-0.26,2.48],[-0.84,2.62],[-1.06,2.24]],
-      [[-1.06,2.24],[-1.24,1.92],[-0.98,1.58],[-0.60,1.62]],
-      [[-0.60,1.62],[-0.32,1.66],[-0.20,1.86],[-0.30,2.02]]
-    ];
-    const belly = [
-      [[-0.40,-2.20],[0.10,-2.08],[0.76,-1.84],[1.06,-1.30]],
-      [[1.06,-1.30],[1.30,-0.72],[1.12,0.08],[0.66,0.56]],
-      [[0.66,0.56],[0.10,1.10],[-0.78,1.08],[-1.10,0.48]],
-      [[-1.10,0.48],[-1.34,-0.12],[-0.92,-0.78],[-0.30,-0.92]],
-      [[-0.30,-0.92],[0.34,-1.06],[0.82,-0.66],[0.78,-0.18]],
-      [[0.78,-0.18],[0.74,0.28],[0.32,0.48],[0.02,0.34]],
-      [[0.02,0.34],[-0.20,0.24],[-0.26,0.02],[-0.12,-0.14]]
-    ];
-    gClefPaths =
-      '<path d="' + ribbonPath(belly, [0.07,0.20,0.27,0.29,0.25,0.19,0.13,0.05]) + '"/>' +
-      '<path d="' + ribbonPath(stem, [0.07,0.17,0.21,0.22,0.20,0.16,0.12,0.07]) + '"/>' +
-      '<circle cx="0.30" cy="-4.30" r="0.035"/><circle cx="-0.30" cy="2.02" r="0.035"/>' +
-      '<circle cx="-0.40" cy="-2.20" r="0.035"/><circle cx="-0.12" cy="-0.14" r="0.025"/>';
-  }
-  const gLineY = topY + 3 * GAP;
-  return '<g transform="translate(' + x + ' ' + gLineY + ') scale(' + GAP + ')" fill="' + INK + '">' +
-    gClefPaths + '</g>';
+  const scale = 7.1 * GAP / 40.768;
+  const tx = x - 15.186 * scale / 2;
+  const ty = topY + 3 * GAP - 25.0 * scale;
+  return '<path transform="translate(' + tx.toFixed(2) + ' ' + ty.toFixed(2) +
+    ') scale(' + scale.toFixed(4) + ')" fill="' + INK + '" d="' + G_CLEF_PATH + '"/>';
 }
 function fClefSVG(x, topY){
   /* F-klav som fylld form: prick på F-linjen (2:a linjen uppifrån), båge som

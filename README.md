@@ -33,8 +33,9 @@ Skriv din egen melodi i webbläsaren – ett notskrivarverktyg för musikundervi
   Klaviaturen döljs vid utskrift
 - **Redigering:** klicka på en not för att flytta den tonsteg upp/ner, byta förtecken
   eller ta bort; **🧽 Radergummi** suddar enskilda noter/pauser med ett klick
-  (Esc eller knappen igen stänger av); ångra. G-klaven är omritad som fylld
-  gravyrform med spiral centrerad på G-linjen (v1.9)
+  (Esc eller knappen igen stänger av); ångra. G-klaven är en riktig
+  graverad klavform med spiralen runt G-linjen (v1.9.1; formen från
+  Wikimedia Commons "GClef.svg", public domain)
 - **Dynamiska rader:** plusknappen ➕ till höger om en rad lägger till en ny rad
   med fyra takter under den (upp till 64 takter); minusknappen tar bort sista raden
 - **Tonnamn** kan visas på noterna
